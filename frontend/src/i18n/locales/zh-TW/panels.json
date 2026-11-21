@@ -42,6 +42,12 @@
       "tabDescription": "瀏覽並管理角色卡",
       "tabHeaderTitle": "角色"
     },
+    "folders": {
+      "shortName": "資料夾",
+      "tabName": "資料夾",
+      "tabDescription": "將角色卡片整理到資料夾中",
+      "tabHeaderTitle": "資料夾"
+    },
     "personas": {
       "shortName": "人設",
       "tabName": "人設",
@@ -113,6 +119,12 @@
       "tabName": "圖像生成",
       "tabDescription": "配置並控制 AI 場景生成",
       "tabHeaderTitle": "圖像生成"
+    },
+    "imagestudio": {
+      "shortName": "工作室",
+      "tabName": "圖像工作室",
+      "tabDescription": "編輯、裁切並產生頭像、開場白圖片與藝廊圖片",
+      "tabHeaderTitle": "圖像工作室"
     },
     "wallpaper": {
       "shortName": "壁紙",
@@ -563,6 +575,9 @@
     "noModelsStatic": "該提供商無可用模型。"
   },
   "characterToolbar": {
+    "organizeFolders": "整理資料夾",
+    "randomChat": "隨機聊天",
+    "randomChatBusy": "正在挑選角色…",
     "searchGroupChats": "搜索群聊...",
     "searchCharacters": "搜索角色...",
     "characters": "角色",
@@ -1350,6 +1365,27 @@
     }
   },
   "characterBrowser": {
+    "organizeTitle": "把卡片放入資料夾",
+    "organizeHint": "勾選要歸類的卡片，為每張設定資料夾，或讓支援影像輸入的決策模型提供建議。在你套用之前不會移動任何卡片。",
+    "organizeEmpty": "沒有可整理的角色",
+    "organizeNoFolder": "無資料夾",
+    "organizeApply": "套用",
+    "organizeNoChanges": "尚無資料夾變更",
+    "organizePending": "{{count}} 項變更待套用",
+    "organizeAutoAssign": "用 AI 推薦資料夾",
+    "organizeAutoBusy": "決策模型思考中…",
+    "organizeAutoDone": "{{model}} 為 {{count}} 張卡片推薦了資料夾 — 請檢視後套用",
+    "organizeAutoSkipped": "{{count}} 張卡片沒有推薦結果",
+    "organizeAutoFailed": "無法推薦資料夾",
+    "organizeApplyFailed": "移動卡片失敗",
+    "organizeConnection": "決策模型",
+    "organizeDefaultConnection": "預設",
+    "organizeNeedsFolders": "請先建立一個資料夾",
+    "organizeSuggestNew": "建議新資料夾",
+    "organizeNewFolderOption": "{{folder}}（新增）",
+    "organizeAutoNewFolders": "已建議 {{count}} 個新資料夾 — 套用時建立。",
+    "organizeAutoNoImages": "模型不接受圖片，因此根據名稱、標籤與描述建議了資料夾。",
+    "randomChatFailed": "無法開始隨機聊天",
     "dismiss": "關閉",
     "uploading": "上傳中… {{percent}}%",
     "addingToGallery": "加入圖庫中… {{current}}/{{total}}",
@@ -3635,5 +3671,45 @@
     "deleteTitle": "刪除 Decision 連線",
     "deleteMessage": "刪除「{{name}}」？此操作無法復原。",
     "deleteConfirm": "刪除"
+  },
+  "foldersPanel": {
+    "allCards": "全部卡片",
+    "cardCount": "{{count}} 張卡片",
+    "emptyFolder": "這個資料夾裡還沒有卡片",
+    "noCharacters": "你的資料庫裡還沒有角色"
+  },
+  "imageStudio": {
+    "character": "角色",
+    "targetAvatar": "頭像",
+    "targetGreeting": "開場白圖片",
+    "targetGallery": "藝廊",
+    "currentAsset": "目前",
+    "greetingIndex": "開場白 {{index}}",
+    "noGreeting": "這則開場白還沒有圖片",
+    "galleryEmpty": "還沒有藝廊圖片",
+    "promptPlaceholder": "描述要產生的圖片",
+    "negativePrompt": "負面提示",
+    "references": "參考圖片",
+    "referenceHint": "模型會保持一致的最多 8 張圖片",
+    "noReferences": "沒有參考圖片",
+    "addReference": "新增參考圖片",
+    "uploadImage": "上傳圖片",
+    "generate": "產生",
+    "generating": "產生中…",
+    "generated": "{{model}} 已完成 — 選擇如何使用",
+    "generationFailed": "圖片產生失敗",
+    "resultEmpty": "產生或上傳圖片後，這裡會顯示可用操作",
+    "cropResult": "裁切",
+    "cropped": "裁切完成",
+    "setAsAvatar": "設為頭像",
+    "addToGallery": "加入藝廊",
+    "useAsGreeting": "用作開場白圖片",
+    "avatarApplied": "頭像已更新",
+    "galleryAdded": "已加入藝廊",
+    "greetingApplied": "開場白圖片已設定",
+    "greetingRemoved": "開場白圖片已移除",
+    "removeGreeting": "移除圖片",
+    "removeGreetingConfirm": "從這則開場白移除圖片？ 文字會保留。",
+    "cropCurrentAvatar": "裁切目前頭像"
   }
 }

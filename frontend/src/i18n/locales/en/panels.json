@@ -103,6 +103,12 @@
       "tabDescription": "Browse and manage your character cards",
       "tabHeaderTitle": "Characters"
     },
+    "folders": {
+      "shortName": "Folders",
+      "tabName": "Folders",
+      "tabDescription": "Organize your character cards into folders",
+      "tabHeaderTitle": "Folders"
+    },
     "personas": {
       "shortName": "Personas",
       "tabName": "Personas",
@@ -174,6 +180,12 @@
       "tabName": "Image Generation",
       "tabDescription": "Configure and control AI scene generation",
       "tabHeaderTitle": "Image Gen"
+    },
+    "imagestudio": {
+      "shortName": "Studio",
+      "tabName": "Image Studio",
+      "tabDescription": "Edit, crop and generate avatars, greeting images and gallery art",
+      "tabHeaderTitle": "Image Studio"
     },
     "wallpaper": {
       "shortName": "Wallppr",
@@ -744,6 +756,9 @@
     "noModelsStatic": "No models for this provider."
   },
   "characterToolbar": {
+    "organizeFolders": "Organize folders",
+    "randomChat": "Random chat",
+    "randomChatBusy": "Picking a character…",
     "searchGroupChats": "Search group chats...",
     "searchCharacters": "Search characters...",
     "characters": "Characters",
@@ -1589,6 +1604,27 @@
     }
   },
   "characterBrowser": {
+    "organizeTitle": "Put cards in folders",
+    "organizeHint": "Select cards, set a folder for each, or let a decision model with image input suggest one. Nothing moves until you apply.",
+    "organizeEmpty": "No characters to organize",
+    "organizeNoFolder": "No folder",
+    "organizeApply": "Apply",
+    "organizeNoChanges": "No folder changes yet",
+    "organizePending": "{{count}} change(s) pending",
+    "organizeAutoAssign": "Suggest folders with AI",
+    "organizeAutoBusy": "Asking the decision model…",
+    "organizeAutoDone": "Suggested folders for {{count}} card(s) with {{model}} — review, then apply",
+    "organizeAutoSkipped": "{{count}} card(s) got no suggestion",
+    "organizeAutoFailed": "Could not suggest folders",
+    "organizeApplyFailed": "Failed to move cards",
+    "organizeConnection": "Decision model",
+    "organizeDefaultConnection": "default",
+    "organizeNeedsFolders": "Create a folder first",
+    "organizeSuggestNew": "Suggest new folders",
+    "organizeNewFolderOption": "{{folder}} (new)",
+    "organizeAutoNewFolders": "{{count}} new folder(s) suggested — they are created when you apply.",
+    "organizeAutoNoImages": "The model would not take images, so folders were suggested from names, tags and descriptions.",
+    "randomChatFailed": "Could not start a random chat",
     "dismiss": "Dismiss",
     "uploading": "Uploading… {{percent}}%",
     "addingToGallery": "Adding to gallery… {{current}}/{{total}}",
@@ -4006,6 +4042,8 @@
     "modelPlaceholder": "Select or enter a Decision model",
     "noModels": "No compatible Decision models found",
     "setDefault": "Set as default Decision connection",
+    "imageUnderstanding": "Image understanding",
+    "imageUnderstandingHint": "Send images and Box questions to TypeSafe. TypeSafe's image opt-in is experimental, so this is off by default.",
     "cancel": "Cancel",
     "save": "Save",
     "create": "Create",
@@ -4077,5 +4115,45 @@
     "skipTitle": "Skip",
     "kickTitle": "Kick",
     "banTitle": "Ban"
+  },
+  "foldersPanel": {
+    "allCards": "All cards",
+    "cardCount": "{{count}} card(s)",
+    "emptyFolder": "No cards in this folder yet",
+    "noCharacters": "No characters in your library yet"
+  },
+  "imageStudio": {
+    "character": "Character",
+    "targetAvatar": "Avatar",
+    "targetGreeting": "Greeting image",
+    "targetGallery": "Gallery",
+    "currentAsset": "Current",
+    "greetingIndex": "Greeting {{index}}",
+    "noGreeting": "No image on this greeting yet",
+    "galleryEmpty": "No gallery images yet",
+    "promptPlaceholder": "Describe the image to create",
+    "negativePrompt": "Negative prompt",
+    "references": "Reference images",
+    "referenceHint": "Up to 8 images the model keeps consistent",
+    "noReferences": "No reference images",
+    "addReference": "Add reference",
+    "uploadImage": "Upload image",
+    "generate": "Generate",
+    "generating": "Generating…",
+    "generated": "{{model}} is ready — choose how to use it",
+    "generationFailed": "Image generation failed",
+    "resultEmpty": "Generate or upload an image to see actions here",
+    "cropResult": "Crop",
+    "cropped": "Cropped image ready",
+    "setAsAvatar": "Set as avatar",
+    "addToGallery": "Add to gallery",
+    "useAsGreeting": "Use as greeting image",
+    "avatarApplied": "Avatar updated",
+    "galleryAdded": "Added to gallery",
+    "greetingApplied": "Greeting image set",
+    "greetingRemoved": "Greeting image removed",
+    "removeGreeting": "Remove image",
+    "removeGreetingConfirm": "Remove the image from this greeting? The text stays.",
+    "cropCurrentAvatar": "Crop current avatar"
   }
 }

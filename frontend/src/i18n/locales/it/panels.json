@@ -42,6 +42,12 @@
       "tabDescription": "Esplora e gestisci le tue schede personaggio",
       "tabHeaderTitle": "Personaggi"
     },
+    "folders": {
+      "shortName": "Cartelle",
+      "tabName": "Cartelle",
+      "tabDescription": "Organizza le tue schede personaggio nelle cartelle",
+      "tabHeaderTitle": "Cartelle"
+    },
     "personas": {
       "shortName": "Persone",
       "tabName": "Persone",
@@ -113,6 +119,12 @@
       "tabName": "Generazione immagini",
       "tabDescription": "Configura e controlla la generazione di scene con IA",
       "tabHeaderTitle": "Generazione immagini"
+    },
+    "imagestudio": {
+      "shortName": "Studio",
+      "tabName": "Image Studio",
+      "tabDescription": "Modifica, ritaglia e genera avatar, immagini di saluto e immagini di galleria",
+      "tabHeaderTitle": "Image Studio"
     },
     "wallpaper": {
       "shortName": "Sfondo",
@@ -563,6 +575,9 @@
     "noModelsStatic": "Nessun modello per questo provider."
   },
   "characterToolbar": {
+    "organizeFolders": "Organizza cartelle",
+    "randomChat": "Chat casuale",
+    "randomChatBusy": "Scelta del personaggio…",
     "searchGroupChats": "Cerca chat di gruppo...",
     "searchCharacters": "Cerca personaggi...",
     "characters": "Personaggi",
@@ -1349,6 +1364,27 @@
     }
   },
   "characterBrowser": {
+    "organizeTitle": "Metti le carte nelle cartelle",
+    "organizeHint": "Seleziona le carte, imposta una cartella per ciascuna o lascia che un modello di decisione con input immagine ne suggerisca una. Nulla viene spostato finché non applichi.",
+    "organizeEmpty": "Nessun personaggio da organizzare",
+    "organizeNoFolder": "Nessuna cartella",
+    "organizeApply": "Applica",
+    "organizeNoChanges": "Nessuna modifica alle cartelle",
+    "organizePending": "{{count}} modifica/e in sospeso",
+    "organizeAutoAssign": "Suggerisci cartelle con l'AI",
+    "organizeAutoBusy": "Il modello di decisione risponde…",
+    "organizeAutoDone": "Cartelle suggerite per {{count}} carta/e con {{model}} — controlla, poi applica",
+    "organizeAutoSkipped": "{{count}} carta/e senza suggerimento",
+    "organizeAutoFailed": "Impossibile suggerire le cartelle",
+    "organizeApplyFailed": "Impossibile spostare le carte",
+    "organizeConnection": "Modello di decisione",
+    "organizeDefaultConnection": "predefinito",
+    "organizeNeedsFolders": "Crea prima una cartella",
+    "organizeSuggestNew": "Suggerisci nuove cartelle",
+    "organizeNewFolderOption": "{{folder}} (nuova)",
+    "organizeAutoNewFolders": "{{count}} nuova/e cartella/e suggerita/e — verranno create all'applicazione.",
+    "organizeAutoNoImages": "Il modello non ha accettato immagini, quindi le cartelle sono state suggerite da nomi, tag e descrizioni.",
+    "randomChatFailed": "Impossibile avviare una chat casuale",
     "dismiss": "Scarta",
     "uploading": "Caricamento… {{percent}}%",
     "addingToGallery": "Aggiunta alla galleria… {{current}}/{{total}}",
@@ -3643,5 +3679,45 @@
     "deleteTitle": "Elimina connessione Decision",
     "deleteMessage": "Eliminare \"{{name}}\"? Questa azione è irreversibile.",
     "deleteConfirm": "Elimina"
+  },
+  "foldersPanel": {
+    "allCards": "Tutte le schede",
+    "cardCount": "{{count}} scheda/e",
+    "emptyFolder": "Nessuna scheda in questa cartella",
+    "noCharacters": "Nessun personaggio nella tua libreria"
+  },
+  "imageStudio": {
+    "character": "Personaggio",
+    "targetAvatar": "Avatar",
+    "targetGreeting": "Immagine di saluto",
+    "targetGallery": "Galleria",
+    "currentAsset": "Attuale",
+    "greetingIndex": "Saluto {{index}}",
+    "noGreeting": "Nessuna immagine su questo saluto",
+    "galleryEmpty": "Nessuna immagine in galleria",
+    "promptPlaceholder": "Descrivi l'immagine da creare",
+    "negativePrompt": "Prompt negativo",
+    "references": "Immagini di riferimento",
+    "referenceHint": "Fino a 8 immagini che il modello mantiene",
+    "noReferences": "Nessuna immagine di riferimento",
+    "addReference": "Aggiungi riferimento",
+    "uploadImage": "Carica immagine",
+    "generate": "Genera",
+    "generating": "Generazione…",
+    "generated": "{{model}} è pronto — scegli come usarlo",
+    "generationFailed": "Generazione immagine non riuscita",
+    "resultEmpty": "Genera o carica un'immagine per vedere le azioni qui",
+    "cropResult": "Ritaglia",
+    "cropped": "Immagine ritagliata pronta",
+    "setAsAvatar": "Imposta come avatar",
+    "addToGallery": "Aggiungi alla galleria",
+    "useAsGreeting": "Usa come immagine di saluto",
+    "avatarApplied": "Avatar aggiornato",
+    "galleryAdded": "Aggiunta alla galleria",
+    "greetingApplied": "Immagine di saluto impostata",
+    "greetingRemoved": "Immagine di saluto rimossa",
+    "removeGreeting": "Rimuovi immagine",
+    "removeGreetingConfirm": "Rimuovere l'immagine da questo saluto? Il testo resta.",
+    "cropCurrentAvatar": "Ritaglia avatar attuale"
   }
 }

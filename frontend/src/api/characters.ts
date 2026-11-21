@@ -25,6 +25,7 @@ import type {
   BulkTagResult,
   TagLibraryImportResult,
   CharacterFolderMutationResponse,
+  AutoFolderResult,
 } from '@/types/api'
 
 export interface SummaryParams {
@@ -269,6 +270,24 @@ export const charactersApi = {
 
   bulkUpdateFolder(ids: string[], folder: string) {
     return post<CharacterFolderMutationResponse>('/characters/bulk-update', { ids, folder })
+  },
+
+  /**
+   * Ask a Decision model with image input which folder each card belongs in.
+   * Returns suggestions only — the client reviews them before bulk-moving.
+   */
+  autoAssignFolders(input: {
+    ids: string[]
+    folders: string[]
+    connection_id?: string
+    /** Extra new-folder names to offer the model, beyond its own proposals. */
+    new_folder_candidates?: string[]
+    /** LLM connection used to propose new folder names; the active one if omitted. */
+    llm_connection_id?: string
+    /** Set false to skip the LLM proposal pass. */
+    propose_new_folders?: boolean
+  }) {
+    return post<AutoFolderResult>('/characters/folders/auto-assign', input, { timeout: 10 * 60 * 1000 })
   },
 
   async exportCharacter(id: string, format: 'json' | 'png' | 'charx', characterName?: string) {

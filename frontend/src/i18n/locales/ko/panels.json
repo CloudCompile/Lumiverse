@@ -103,6 +103,12 @@
       "tabDescription": "캐릭터 카드를 둘러보고 관리합니다.",
       "tabHeaderTitle": "캐릭터"
     },
+    "folders": {
+      "shortName": "폴더",
+      "tabName": "폴더",
+      "tabDescription": "캐릭터 카드를 폴더로 정리합니다",
+      "tabHeaderTitle": "폴더"
+    },
     "personas": {
       "shortName": "페르소나",
       "tabName": "페르소나",
@@ -174,6 +180,12 @@
       "tabName": "이미지 생성",
       "tabDescription": "AI 장면 생성을 구성하고 제어합니다.",
       "tabHeaderTitle": "이미지 생성"
+    },
+    "imagestudio": {
+      "shortName": "스튜디오",
+      "tabName": "이미지 스튜디오",
+      "tabDescription": "아바타, 인사 이미지, 갤러리 이미지를 편집·자르기·생성",
+      "tabHeaderTitle": "이미지 스튜디오"
     },
     "wallpaper": {
       "shortName": "배경화면",
@@ -744,6 +756,9 @@
     "noModelsStatic": "이 프로바이더에서 사용할 수 있는 모델이 없습니다."
   },
   "characterToolbar": {
+    "organizeFolders": "폴더 정리",
+    "randomChat": "랜덤 채팅",
+    "randomChatBusy": "캐릭터 선택 중…",
     "searchGroupChats": "그룹 채팅 검색...",
     "searchCharacters": "캐릭터 검색...",
     "characters": "캐릭터",
@@ -1589,6 +1604,27 @@
     }
   },
   "characterBrowser": {
+    "organizeTitle": "카드를 폴더에 넣기",
+    "organizeHint": "카드를 선택해 폴더를 지정하거나, 이미지 입력을 지원하는 결정 모델에게 제안을 받으세요. 적용하기 전에는 아무것도 이동되지 않습니다.",
+    "organizeEmpty": "정리할 캐릭터가 없습니다",
+    "organizeNoFolder": "폴더 없음",
+    "organizeApply": "적용",
+    "organizeNoChanges": "폴더 변경 사항이 없습니다",
+    "organizePending": "{{count}}건의 변경 대기",
+    "organizeAutoAssign": "AI로 폴더 제안",
+    "organizeAutoBusy": "결정 모델에 묻는 중…",
+    "organizeAutoDone": "{{model}}이(가) {{count}}장의 카드에 폴더를 제안했습니다 — 검토 후 적용하세요",
+    "organizeAutoSkipped": "{{count}}장의 카드는 제안이 없습니다",
+    "organizeAutoFailed": "폴더를 제안하지 못했습니다",
+    "organizeApplyFailed": "카드를 이동하지 못했습니다",
+    "organizeConnection": "결정 모델",
+    "organizeDefaultConnection": "기본",
+    "organizeNeedsFolders": "먼저 폴더를 만드세요",
+    "organizeSuggestNew": "새 폴더 제안",
+    "organizeNewFolderOption": "{{folder}} (새로 만들기)",
+    "organizeAutoNewFolders": "{{count}}개의 새 폴더가 제안되었습니다 — 적용할 때 만들어집니다.",
+    "organizeAutoNoImages": "모델이 이미지를 받아들이지 못해 이름, 태그, 설명을 기준으로 폴더를 제안했습니다.",
+    "randomChatFailed": "랜덤 채팅을 시작하지 못했습니다",
     "dismiss": "닫기",
     "uploading": "업로드 중… {{percent}}%",
     "addingToGallery": "갤러리에 추가 중… {{current}}/{{total}}",
@@ -4077,5 +4113,45 @@
     "skipTitle": "건너뛰기",
     "kickTitle": "추방",
     "banTitle": "차단"
+  },
+  "foldersPanel": {
+    "allCards": "모든 카드",
+    "cardCount": "{{count}}장의 카드",
+    "emptyFolder": "이 폴더에 아직 카드가 없습니다",
+    "noCharacters": "아직 라이브러리에 캐릭터가 없습니다"
+  },
+  "imageStudio": {
+    "character": "캐릭터",
+    "targetAvatar": "아바타",
+    "targetGreeting": "인사 이미지",
+    "targetGallery": "갤러리",
+    "currentAsset": "현재",
+    "greetingIndex": "인사말 {{index}}",
+    "noGreeting": "이 인사말에는 아직 이미지가 없습니다",
+    "galleryEmpty": "아직 갤러리 이미지가 없습니다",
+    "promptPlaceholder": " 만들 이미지를 설명하세요",
+    "negativePrompt": "네거티브 프롬프트",
+    "references": "참조 이미지",
+    "referenceHint": "모델이 일관성을 유지할 최대 8장의 이미지",
+    "noReferences": "참조 이미지가 없습니다",
+    "addReference": "참조 이미지 추가",
+    "uploadImage": "이미지 업로드",
+    "generate": "생성",
+    "generating": "생성 중…",
+    "generated": "{{model}} 완료 — 사용 방법을 선택하세요",
+    "generationFailed": "이미지 생성에 실패했습니다",
+    "resultEmpty": "이미지를 생성하거나 업로드하면 여기에 작업이 표시됩니다",
+    "cropResult": "자르기",
+    "cropped": "이미지를 자랐습니다",
+    "setAsAvatar": "아바타로 설정",
+    "addToGallery": "갤러리에 추가",
+    "useAsGreeting": "인사 이미지로 사용",
+    "avatarApplied": "아바타가 업데이트되었습니다",
+    "galleryAdded": "갤러리에 추가되었습니다",
+    "greetingApplied": "인사 이미지가 설정되었습니다",
+    "greetingRemoved": "인사 이미지가 제거되었습니다",
+    "removeGreeting": "이미지 제거",
+    "removeGreetingConfirm": "이 인사말에서 이미지를 제거할까요? 텍스트는 유지됩니다.",
+    "cropCurrentAvatar": "현재 아바타 자르기"
   }
 }

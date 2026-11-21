@@ -103,6 +103,12 @@
       "tabDescription": "Deine Charakterkarten durchsuchen und verwalten",
       "tabHeaderTitle": "Charaktere"
     },
+    "folders": {
+      "shortName": "Ordner",
+      "tabName": "Ordner",
+      "tabDescription": "Organisiere deine Charakterkarten in Ordnern",
+      "tabHeaderTitle": "Ordner"
+    },
     "personas": {
       "shortName": "Personas",
       "tabName": "Personas",
@@ -174,6 +180,12 @@
       "tabName": "Bildgenerierung",
       "tabDescription": "KI-Szenengenerierung konfigurieren und steuern",
       "tabHeaderTitle": "Bildgen."
+    },
+    "imagestudio": {
+      "shortName": "Studio",
+      "tabName": "Image Studio",
+      "tabDescription": "Avatare, Begrüßungsbilder und Galeriebilder bearbeiten, zuschneiden und generieren",
+      "tabHeaderTitle": "Image Studio"
     },
     "wallpaper": {
       "shortName": "Hintergr.",
@@ -744,6 +756,9 @@
     "noModelsStatic": "Keine Modelle für diesen Anbieter."
   },
   "characterToolbar": {
+    "organizeFolders": "Ordner organisieren",
+    "randomChat": "Zufälliger Chat",
+    "randomChatBusy": "Figur wird ausgewählt…",
     "searchGroupChats": "Gruppenchats durchsuchen...",
     "searchCharacters": "Charaktere durchsuchen...",
     "characters": "Charaktere",
@@ -1589,6 +1604,27 @@
     }
   },
   "characterBrowser": {
+    "organizeTitle": "Karten in Ordner sortieren",
+    "organizeHint": "Wähle Karten aus, ordne ihnen einen Ordner zu oder lass ein Decision-Modell mit Bildingabe einen vorschlagen. Nichts wird verschoben, bis du übernimmst.",
+    "organizeEmpty": "Keine Figuren zum Sortieren",
+    "organizeNoFolder": "Kein Ordner",
+    "organizeApply": "Übernehmen",
+    "organizeNoChanges": "Noch keine Ordneränderungen",
+    "organizePending": "{{count}} Änderung(en) ausstehend",
+    "organizeAutoAssign": "Ordner per KI vorschlagen",
+    "organizeAutoBusy": "Das Decision-Modell wird gefragt…",
+    "organizeAutoDone": "Ordner für {{count}} Karte(n) vorgeschlagen mit {{model}} — prüfen und übernehmen",
+    "organizeAutoSkipped": "{{count}} Karte(n) ohne Vorschlag",
+    "organizeAutoFailed": "Ordner konnten nicht vorgeschlagen werden",
+    "organizeApplyFailed": "Karten konnten nicht verschoben werden",
+    "organizeConnection": "Decision-Modell",
+    "organizeDefaultConnection": "Standard",
+    "organizeNeedsFolders": "Zuerst einen Ordner anlegen",
+    "organizeSuggestNew": "Neue Ordner vorschlagen",
+    "organizeNewFolderOption": "{{folder}} (neu)",
+    "organizeAutoNewFolders": "{{count}} neue(r) Ordner vorgeschlagen — sie werden beim Anwenden erstellt.",
+    "organizeAutoNoImages": "Das Modell akzeptierte keine Bilder, daher wurden Ordner anhand von Namen, Tags und Beschreibungen vorgeschlagen.",
+    "randomChatFailed": "Zufälliger Chat konnte nicht gestartet werden",
     "dismiss": "Schließen",
     "uploading": "Lade hoch\u2026 {{percent}}%",
     "addingToGallery": "Füge zur Galerie hinzu\u2026 {{current}}/{{total}}",
@@ -3984,6 +4020,8 @@
     "deleteConfirm": "Löschen"
   },
   "decisionConnectionForm": {
+    "imageUnderstanding": "Bildverständnis",
+    "imageUnderstandingHint": "Bilder und Box-Fragen an TypeSafe senden. Die Bild-Freigabe von TypeSafe ist experimentell und daher standardmäßig deaktiviert.",
     "name": "Name",
     "connectionName": "Meine Decision-Verbindung",
     "provider": "Anbieter",
@@ -4077,5 +4115,45 @@
     "skipTitle": "Überspringen",
     "kickTitle": "Kicken",
     "banTitle": "Sperren"
+  },
+  "foldersPanel": {
+    "allCards": "Alle Karten",
+    "cardCount": "{{count}} Karte(n)",
+    "emptyFolder": "Noch keine Karten in diesem Ordner",
+    "noCharacters": "Noch keine Charaktere in deiner Bibliothek"
+  },
+  "imageStudio": {
+    "character": "Charakter",
+    "targetAvatar": "Avatar",
+    "targetGreeting": "Begrüßungsbild",
+    "targetGallery": "Galerie",
+    "currentAsset": "Aktuell",
+    "greetingIndex": "Begrüßung {{index}}",
+    "noGreeting": "Dieses Begrüßungsbild hat noch kein Bild",
+    "galleryEmpty": "Noch keine Galeriebilder",
+    "promptPlaceholder": "Beschreibe das Bild, das erstellt werden soll",
+    "negativePrompt": "Negativprompt",
+    "references": "Referenzbilder",
+    "referenceHint": "Bis zu 8 Bilder, die das Modell beibehält",
+    "noReferences": "Keine Referenzbilder",
+    "addReference": "Referenz hinzufügen",
+    "uploadImage": "Bild hochladen",
+    "generate": "Generieren",
+    "generating": "Wird generiert…",
+    "generated": "{{model}} ist bereit — wähle, wie du es verwendest",
+    "generationFailed": "Bildgenerierung fehlgeschlagen",
+    "resultEmpty": "Generiere oder lade ein Bild, um hier Aktionen zu sehen",
+    "cropResult": "Zuschneiden",
+    "cropped": "Zugeschnittenes Bild bereit",
+    "setAsAvatar": "Als Avatar festlegen",
+    "addToGallery": "Zur Galerie hinzufügen",
+    "useAsGreeting": "Als Begrüßungsbild verwenden",
+    "avatarApplied": "Avatar aktualisiert",
+    "galleryAdded": "Zur Galerie hinzugefügt",
+    "greetingApplied": "Begrüßungsbild gesetzt",
+    "greetingRemoved": "Begrüßungsbild entfernt",
+    "removeGreeting": "Bild entfernen",
+    "removeGreetingConfirm": "Bild aus dieser Begrüßung entfernen? Der Text bleibt erhalten.",
+    "cropCurrentAvatar": "Aktuellen Avatar zuschneiden"
   }
 }
