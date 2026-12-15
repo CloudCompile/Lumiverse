@@ -25,6 +25,28 @@ const nsFromPathRe = /\/([^/]+)\.json$/
 
 const loadedLanguages = new Set<string>()
 
+/**
+ * Namespaces the first screen needs. panels/settings/modals are hundreds of KB
+ * combined and are only reachable after navigation, so they load on demand
+ * instead of gating first contentful paint.
+ */
+export const CORE_NAMESPACES: readonly I18nNamespace[] = ['common', 'landing']
+
+/** Resolve one namespace's JSON loader for a language, if that file exists. */
+export function localeLoaderFor(lng: string, ns: string): LocaleJsonLoader | undefined {
+  return languageGlobs[lng as UiLanguage]?.[`./locales/${lng}/${ns}.json`]
+}
+
+export async function loadLocaleNamespace(
+  lng: string,
+  ns: string,
+): Promise<Record<string, unknown> | undefined> {
+  const load = localeLoaderFor(lng, ns)
+  if (!load) return undefined
+  const module = await load()
+  return module.default
+}
+
 /** Fallback chain must be loaded before switching to `lng`. */
 export function fallbackLanguagesFor(lng: string): string[] {
   const chain: string[] = [lng]

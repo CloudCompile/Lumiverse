@@ -19,7 +19,6 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import ErrorBoundary from '@/components/shared/ErrorBoundary'
 import AuthGuard from '@/components/auth/AuthGuard'
 import ActiveTabGuard from '@/components/auth/ActiveTabGuard'
-import ViewportDrawer from '@/components/panels/ViewportDrawer'
 import ModalContainer from '@/components/modals/ModalContainer'
 import ToastContainer from '@/components/shared/ToastContainer'
 import WindowFileDropHost from '@/components/shared/WindowFileDropHost'
@@ -67,6 +66,7 @@ const CustomCSSDock = lazy(() => import('@/components/modals/CustomCSSDock'))
 // Extension UI is only needed once an extension contributes UI, so it must not
 // ride along with the app shell's first paint.
 const SpindleUIManager = lazy(() => import('@/components/spindle/SpindleUIManager'))
+const ViewportDrawer = lazy(() => import('@/components/panels/ViewportDrawer'))
 
 
 export { acknowledgePendingConnectionsDeepLink }
@@ -429,7 +429,7 @@ function Application() {
                 >
                   <Suspense fallback={<Spinner />}><Outlet context={duoLayout ? null : chatBackdrop} /></Suspense>
                 </main>
-                <ViewportDrawer duoLayout={duoLayout} />
+                <Suspense fallback={null}><ViewportDrawer duoLayout={duoLayout} /></Suspense>
                 {!isDesktopFloatingWidgetWindow() && <WindowFileDropHost />}
                 {editingCharacterId && <Suspense fallback={null}><CharacterEditorPage /></Suspense>}
                 <ModalContainer />

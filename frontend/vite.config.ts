@@ -106,14 +106,11 @@ export default defineConfig({
       },
       output: {
         codeSplitting: {
-          groups: [{
-            debugName: 'i18n-locales',
-            name(id) {
-              const normalized = id.replace(/\\/g, '/')
-              const match = normalized.match(/\/i18n\/locales\/([^/]+)\//)
-              return match ? `i18n-${match[1]}` : null
-            },
-          }],
+          // Locale JSON is deliberately NOT grouped per language. Grouping put
+          // every namespace (panels alone is 205 KB) into one chunk, so the
+          // first screen paid for strings it would not use. Each namespace is
+          // now its own chunk and i18n loads only what a screen asks for.
+          groups: [],
         },
         chunkFileNames(chunkInfo) {
           const name = chunkInfo.name ?? ''

@@ -2,7 +2,12 @@ import { FRONTEND_BUILD_QUERY } from '../../../src/shared/frontend-build'
 
 const BUILD_ID_PATTERN = /^[\w-]+$/
 const NETWORK_SUFFIX = '.html'
+// The build ID lives in the <head> meta, inside the first 400 bytes of the
+// document. Asking for a slice keeps the check at ~2 KB instead of the whole
+// 33 KB document on every foreground, socket-open and five-minute poll.
+const BUILD_CHECK_RANGE = 'bytes=0-2047'
 let attemptedBuildId: string | undefined
+let inFlightCheck: Promise<void> | undefined
 
 export function readFrontendBuildId(): string | undefined {
   const id = document.querySelector<HTMLMetaElement>('meta[name="lumiverse-build-id"]')?.content
@@ -20,13 +25,24 @@ export function restoreFrontendUpdateUrl(): void {
   window.history.replaceState(window.history.state, '', url)
 }
 
-export async function checkFrontendBuild(currentBuildId: string, signal: AbortSignal): Promise<void> {
+export function checkFrontendBuild(currentBuildId: string, signal: AbortSignal): Promise<void> {
+  // Focus, socket-open and the poll timer all fire close together on boot.
+  if (!inFlightCheck) {
+    inFlightCheck = performBuildCheck(currentBuildId, signal).finally(() => {
+      inFlightCheck = undefined
+    })
+  }
+  return inFlightCheck
+}
+
+async function performBuildCheck(currentBuildId: string, signal: AbortSignal): Promise<void> {
   // The network URL cannot match the precached index.html. For navigations,
   // the .html suffix also bypasses the SPA fallback in existing workers,
   // whose extension denylist matches pathname plus search.
   const response = await fetch(`/index.html?${FRONTEND_BUILD_QUERY}=check${NETWORK_SUFFIX}`, {
     cache: 'no-store',
     signal,
+    headers: { Range: BUILD_CHECK_RANGE },
   })
   if (response.status >= 500) throw new Error(`Frontend build check failed (${response.status})`)
   if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html')) return

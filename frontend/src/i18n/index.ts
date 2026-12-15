@@ -2,10 +2,12 @@ import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import { DEFAULT_UI_LANGUAGE, UI_LANGUAGES, isUiLanguage } from './languages'
 import {
+  CORE_NAMESPACES,
   I18N_NAMESPACES,
   type I18nNamespace,
   fallbackLanguagesFor,
   loadLanguageBundles,
+  loadLocaleNamespace,
 } from './resources'
 
 export const UI_LANGUAGE_STORAGE_KEY = 'lumiverse-ui-language'
@@ -78,9 +80,55 @@ async function fetchResourcesFor(lng: string): Promise<ResourceStore> {
     store[code][ns] = data
   }
   for (const code of fallbackLanguagesFor(lng)) {
-    await loadLanguageBundles(code, stash)
+    const loaded = await Promise.all(
+      CORE_NAMESPACES.map(async (ns) => [ns, await loadLocaleNamespace(code, ns)] as const),
+    )
+    for (const [ns, data] of loaded) {
+      if (data) stash(code, ns, data)
+    }
   }
   return store
+}
+
+/** Serves any namespace that was not bundled at init. */
+const localeBackend = {
+  type: 'backend' as const,
+  init() {},
+  read(lng: string, ns: string, callback: (error: unknown, data?: Record<string, unknown>) => void) {
+    void loadLocaleNamespace(lng, ns)
+      .then((data) => callback(null, data ?? {}))
+      .catch((error) => callback(error))
+  },
+}
+
+/**
+ * Namespaces outside the core set are fetched once the browser is idle, so they
+ * never contend with the first screen's own requests. Navigation before they
+ * land is covered by the backend. requestIdleCallback is unavailable on Safari,
+ * so the timeout fallback carries it there.
+ */
+function scheduleRemainingNamespaces(lng: string): void {
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback
+  if (idle) {
+    idle(() => preloadRemainingNamespaces(lng), { timeout: 3000 })
+    return
+  }
+  window.setTimeout(() => preloadRemainingNamespaces(lng), 2000)
+}
+
+function preloadRemainingNamespaces(lng: string): void {
+  for (const code of fallbackLanguagesFor(lng)) {
+    for (const ns of I18N_NAMESPACES) {
+      if (CORE_NAMESPACES.includes(ns)) continue
+      void loadLocaleNamespace(code, ns)
+        .then((data) => {
+          if (data && !i18n.hasResourceBundle(code, ns)) {
+            i18n.addResourceBundle(code, ns, data, true, true)
+          }
+        })
+        .catch(() => {})
+    }
+  }
 }
 
 /** Load locale chunks; safe before or after i18n.init(). */
@@ -108,6 +156,7 @@ export function initI18n(): Promise<typeof i18n> {
       const resources = await fetchResourcesFor(lng)
 
       await i18n
+        .use(localeBackend)
         .use(initReactI18next)
         .init({
           resources,
@@ -126,10 +175,14 @@ export function initI18n(): Promise<typeof i18n> {
           nonExplicitSupportedLngs: true,
           load: 'currentOnly',
           defaultNS: 'common',
-          ns: [...I18N_NAMESPACES],
+          // Only the core namespaces are bundled up front; the backend supplies
+          // the rest as components ask for them.
+          ns: [...CORE_NAMESPACES],
+          partialBundledLanguages: true,
           interpolation: { escapeValue: false },
         })
 
+      scheduleRemainingNamespaces(lng)
       return i18n
     })()
   }
