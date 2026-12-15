@@ -67,7 +67,7 @@ export function executeOperation(db: Database, path: string, operation: Database
       const rows = executeStatement(db, { sql: `${operation.dataSql} LIMIT ? OFFSET ?`, bindings: [...operation.bindings, operation.limit + 1, operation.offset], mode: "all" }) as unknown[];
       const hasMore = rows.length > operation.limit;
       if (hasMore) rows.length = operation.limit;
-      const total = operation.offset === 0 && !hasMore ? rows.length : (executeStatement(db, { sql: operation.countSql, bindings: operation.bindings, mode: "get" }) as { count: number } | null)?.count ?? 0;
+      const total = operation.offset === 0 && !hasMore ? rows.length : (executeStatement(db, { sql: operation.countSql, bindings: operation.countBindings ?? operation.bindings, mode: "get" }) as { count: number } | null)?.count ?? 0;
       return { rows, total };
     })();
     case "settings-put": return putSettingsWithDb(db, operation.userId, operation.entries, operation.updatedAt);

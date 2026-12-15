@@ -486,7 +486,7 @@ async function fetchGenericCharacter(url: string, userId: string, libraryScope: 
   return (await svc.getCharacterAsync(userId, character.id))!;
 }
 
-app.get("/", (c) => {
+app.get("/", async (c) => {
   const userId = c.get("userId");
   const pagination = parsePagination(c.req.query("limit"), c.req.query("offset"));
   const sort = c.req.query("sort");
@@ -494,14 +494,14 @@ app.get("/", (c) => {
   if (sort === "discover") {
     const rawSeed = c.req.query("seed");
     const seed = rawSeed ? parseInt(rawSeed, 10) : undefined;
-    return c.json(svc.listCharactersDiscover(userId, pagination, isNaN(seed as number) ? undefined : seed));
+    return c.json(await svc.listCharactersDiscoverAsync(userId, pagination, isNaN(seed as number) ? undefined : seed));
   }
 
-  return c.json(svc.listCharacters(userId, pagination));
+  return c.json(await svc.listCharactersAsync(userId, pagination));
 });
 
 // ─── Lightweight summary endpoint for character browser ───────────────────
-app.get("/index", (c) => c.json(svc.listCharacterIndex(c.get('userId'), parsePagination(c.req.query('limit'), c.req.query('offset')))));
+app.get("/index", async (c) => c.json(await svc.listCharacterIndexAsync(c.get('userId'), parsePagination(c.req.query('limit'), c.req.query('offset')))));
 
 app.get("/details", async (c) => {
   const ids = [...new Set((c.req.query('ids') ?? '').split(',').filter(Boolean))];
@@ -512,7 +512,7 @@ app.get("/details", async (c) => {
   return c.json(ids.flatMap(id => characters.has(id) ? [characters.get(id)!] : []));
 });
 
-app.get("/summary", (c) => {
+app.get("/summary", async (c) => {
   const userId = c.get("userId");
   const rawScope = c.req.query("scope");
   const scope = rawScope === undefined ? undefined : parseLibraryScope(rawScope);
@@ -535,7 +535,7 @@ app.get("/summary", (c) => {
   const chatId = c.req.query("chat_id") || undefined;
 
   try {
-    return c.json(svc.listCharacterSummaries(userId, pagination, {
+    return c.json(await svc.listCharacterSummariesAsync(userId, pagination, {
       search,
       searchIn,
       tags,
@@ -555,9 +555,9 @@ app.get("/summary", (c) => {
 });
 
 // ─── Tags endpoint for character browser ──────────────────────────────────
-app.get("/tags", (c) => {
+app.get("/tags", async (c) => {
   const userId = c.get("userId");
-  return c.json(svc.listCharacterTags(userId));
+  return c.json(await svc.listCharacterTagsAsync(userId));
 });
 
 // ─── Bulk tag update (batch-select bar) ───────────────────────────────────

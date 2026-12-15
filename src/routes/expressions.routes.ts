@@ -6,11 +6,11 @@ const app = new Hono();
 const MAX_EXPRESSION_ZIP_BYTES = 100 * 1024 * 1024; // 100 MB
 
 // GET / — get expression config for a character
-app.get("/", (c) => {
+app.get("/", async (c) => {
   const userId = c.get("userId");
   const characterId = c.req.param("characterId");
   if (!characterId) return c.json({ error: "characterId is required" }, 400);
-  const config = svc.getExpressionConfig(userId, characterId);
+  const config = await svc.getExpressionConfigAsync(userId, characterId);
   if (!config) return c.json({ error: "Character not found" }, 404);
   return c.json(config);
 });
@@ -61,11 +61,11 @@ app.post("/from-gallery", async (c) => {
 // ── Multi-character expression groups ───────────────────────────────────────
 
 // GET /groups — get expression groups for a character
-app.get("/groups", (c) => {
+app.get("/groups", async (c) => {
   const userId = c.get("userId");
   const characterId = c.req.param("characterId");
   if (!characterId) return c.json({ error: "characterId is required" }, 400);
-  const groups = svc.getExpressionGroups(userId, characterId);
+  const groups = await svc.getExpressionGroupsAsync(userId, characterId);
   return c.json(groups || {});
 });
 

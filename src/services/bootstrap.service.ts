@@ -178,7 +178,15 @@ export function sanitizeConnectionsOrder(
 }
 
 export function getStartupSettings(userId: string): StartupSettings {
-  const rows = settingsSvc.getSettingsByKeys(userId, [...STARTUP_SETTINGS_KEYS]);
+  return mapStartupSettings(settingsSvc.getSettingsByKeys(userId, [...STARTUP_SETTINGS_KEYS]));
+}
+
+/** Off-thread variant: the startup payload is fetched before first paint. */
+export async function getStartupSettingsAsync(userId: string): Promise<StartupSettings> {
+  return mapStartupSettings(await settingsSvc.getSettingsByKeysAsync(userId, [...STARTUP_SETTINGS_KEYS]));
+}
+
+function mapStartupSettings(rows: Map<string, any>): StartupSettings {
   const startupSettings: StartupSettings = {};
 
   const favorites = rows.get("favorites");

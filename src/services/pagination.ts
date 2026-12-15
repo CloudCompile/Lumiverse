@@ -83,9 +83,12 @@ export function paginatedQuery<TRow, TEntity>(
 export async function paginatedQueryAsync<TRow, TEntity>(
   dataSql: string, countSql: string, params: SQLQueryBindings[],
   pagination: PaginationParams, rowMapper: (row: TRow) => TEntity,
+  countParams: SQLQueryBindings[] = params,
 ): Promise<PaginatedResult<TEntity>> {
   const { rows, total } = await executeDatabaseOperation<{ rows: TRow[]; total: number }>({
-    kind: "pagination", dataSql, countSql, bindings: params, ...pagination,
+    kind: "pagination", dataSql, countSql, bindings: params,
+    ...(countParams === params ? {} : { countBindings: countParams }),
+    ...pagination,
   });
   return { data: rows.map(rowMapper), total, ...pagination };
 }

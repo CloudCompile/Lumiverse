@@ -34,7 +34,7 @@ export type DatabaseOperation =
   | { kind: "image-references"; userId: string; ids: string[] }
   | { kind: "global-addon-mutation"; mutation: import("./global-addon-operations").GlobalAddonMutation }
   | { kind: "persona-mutation"; mutation: import("./persona-operations").PersonaMutation }
-  | { kind: "pagination"; dataSql: string; countSql: string; bindings: SQLQueryBindings[]; limit: number; offset: number }
+  | { kind: "pagination"; dataSql: string; countSql: string; bindings: SQLQueryBindings[]; countBindings?: SQLQueryBindings[]; limit: number; offset: number }
   | { kind: "settings-put"; userId: string; entries: Array<{ key: string; json: string }>; updatedAt: number }
   | { kind: "transaction"; statements: SqlStatementOperation[] }
   | { kind: "read"; statement: SqlStatementOperation }

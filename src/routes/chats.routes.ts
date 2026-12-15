@@ -479,7 +479,7 @@ app.get("/:id", async (c) => {
   if (!chat) return c.json({ error: "Not found" }, 404);
   const ownerCandidates = managerSvc.getEnabledExtensionIdentifiers();
   const character_display_owner = chat.character_id
-    ? charactersSvc.getCharacterDisplayOwner(userId, chat.character_id, ownerCandidates)
+    ? await charactersSvc.getCharacterDisplayOwnerAsync(userId, chat.character_id, ownerCandidates)
     : null;
   if (c.req.query("messages") === "false") return c.json({ ...chat, character_display_owner });
   const messages = svc.getMessages(userId, chat.id);
@@ -506,7 +506,7 @@ app.get("/:id/open", async (c) => {
   const characters = [...characterMap.values()];
   const ownerCandidates = managerSvc.getEnabledExtensionIdentifiers();
   const character_display_owner = chat.character_id
-    ? charactersSvc.getCharacterDisplayOwner(userId, chat.character_id, ownerCandidates)
+    ? await charactersSvc.getCharacterDisplayOwnerAsync(userId, chat.character_id, ownerCandidates)
     : null;
   return c.json({
     chat: { ...chat, character_display_owner },

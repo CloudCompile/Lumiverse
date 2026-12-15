@@ -15,7 +15,7 @@ import { EventType } from "../ws/events";
 import type { Character, CharacterLibraryScope, CharacterPreview, CharacterSummary, CreateCharacterInput, UpdateCharacterInput } from "../types/character";
 import { libraryHiddenCharacterSqlPredicate } from "./character-library-visibility";
 import type { PaginationParams, PaginatedResult } from "../types/pagination";
-import { paginatedQuery } from "./pagination";
+import { paginatedQuery, paginatedQueryAsync } from "./pagination";
 import * as filesSvc from "./files.service";
 import * as imagesSvc from "./images.service";
 import { deleteAutoManagedCharacterWorldBooks } from "./world-books.service";
@@ -67,6 +67,25 @@ export function getCharacterDisplayOwner(
   const row = db
     .query(`SELECT (CASE ${whens} ELSE NULL END) AS owner FROM characters WHERE id = ? AND user_id = ?`)
     .get(...params, characterId, userId) as { owner: string | null } | null;
+  return row?.owner ?? null;
+}
+
+/** Off-thread variant of {@link getCharacterDisplayOwner}. */
+export async function getCharacterDisplayOwnerAsync(
+  userId: string,
+  characterId: string,
+  providerIds: string[],
+): Promise<string | null> {
+  if (providerIds.length === 0) return null;
+  const whens = providerIds
+    .map(() => `WHEN json_extract(extensions, '$.' || ? || '.display_owner') = 1 THEN ?`)
+    .join(" ");
+  const params: string[] = [];
+  for (const id of providerIds) params.push(id, id);
+  const row = await readDatabaseRow<{ owner: string | null }>(
+    `SELECT (CASE ${whens} ELSE NULL END) AS owner FROM characters WHERE id = ? AND user_id = ?`,
+    [...params, characterId, userId],
+  );
   return row?.owner ?? null;
 }
 
@@ -157,27 +176,42 @@ function buildSeededShuffleValueSql(seed: number): string {
   return `(((${terms.join(" + ")}) % 65521) / 65521.0)`;
 }
 
-export function listCharacterSummaries(
+type CharacterSummariesQuery =
+  | { kind: "empty" }
+  | { kind: "discover" }
+  | {
+    kind: "query";
+    dataSql: string;
+    countSql: string;
+    dataParams: any[];
+    countParams: any[];
+  };
+
+function emptySummaries(pagination: PaginationParams): PaginatedResult<CharacterSummary> {
+  return { data: [], total: 0, limit: pagination.limit, offset: pagination.offset };
+}
+
+/**
+ * Builds the SQL for the character browser. Split from execution so the same
+ * statement can be dispatched either in-process (legacy callers) or through the
+ * database subprocess, which is what keeps a large summary page from blocking
+ * the event loop.
+ */
+function buildCharacterSummariesQuery(
   userId: string,
   pagination: PaginationParams,
   options: SummaryQueryOptions = {}
-): PaginatedResult<CharacterSummary> {
-  const db = getDb();
-  const { search, tags, excludeTags, sort, direction = "desc", favoriteIds, filterMode = "all", seed } = options;
+): CharacterSummariesQuery {
+  const { search, tags, excludeTags, sort, direction = "desc", favoriteIds, filterMode = "all" } = options;
   const scope = options.scope === undefined ? undefined : normalizeCharacterLibraryScope(options.scope);
 
   if (filterMode === "favorites" && (!favoriteIds || favoriteIds.length === 0)) {
-    return {
-      data: [],
-      total: 0,
-      limit: pagination.limit,
-      offset: pagination.offset,
-    };
+    return { kind: "empty" };
   }
 
   // Use discover sort if requested
   if (sort === "discover") {
-    return listCharacterSummariesDiscover(userId, pagination, options);
+    return { kind: "discover" };
   }
 
   const whereClauses: string[] = ["c.user_id = ?", "c.deleting = 0"];
@@ -318,31 +352,64 @@ export function listCharacterSummaries(
 
   // Sorting joins do not change membership. Keep them out of COUNT so a
   // second chat-recency/group-membership aggregation is not needed per page.
-  return paginatedQuery(
-    `SELECT ${SUMMARY_COLUMNS} FROM ${fromClause} ${extraJoin} WHERE ${whereStr} ${orderBy}`,
-    `SELECT COUNT(*) as count FROM ${fromClause} WHERE ${whereStr}`,
-    [...searchSql.joinParams, ...queryParams], pagination, rowToSummary, [...searchSql.joinParams, ...whereParams],
-  );
+  return {
+    kind: "query",
+    dataSql: `SELECT ${SUMMARY_COLUMNS} FROM ${fromClause} ${extraJoin} WHERE ${whereStr} ${orderBy}`,
+    countSql: `SELECT COUNT(*) as count FROM ${fromClause} WHERE ${whereStr}`,
+    dataParams: [...searchSql.joinParams, ...queryParams],
+    countParams: [...searchSql.joinParams, ...whereParams],
+  };
 }
 
-function listCharacterSummariesDiscover(
+export function listCharacterSummaries(
   userId: string,
   pagination: PaginationParams,
   options: SummaryQueryOptions = {}
 ): PaginatedResult<CharacterSummary> {
-  const db = getDb();
+  const built = buildCharacterSummariesQuery(userId, pagination, options);
+  if (built.kind === "empty") return emptySummaries(pagination);
+  if (built.kind === "discover") return listCharacterSummariesDiscover(userId, pagination, options);
+  return paginatedQuery(
+    built.dataSql, built.countSql, built.dataParams, pagination, rowToSummary, built.countParams,
+  );
+}
+
+/** Off-thread variant: a summary page reads every card's text fields. */
+export async function listCharacterSummariesAsync(
+  userId: string,
+  pagination: PaginationParams,
+  options: SummaryQueryOptions = {}
+): Promise<PaginatedResult<CharacterSummary>> {
+  const built = buildCharacterSummariesQuery(userId, pagination, options);
+  if (built.kind === "empty") return emptySummaries(pagination);
+  if (built.kind === "discover") return listCharacterSummariesDiscoverAsync(userId, pagination, options);
+  return paginatedQueryAsync<any, CharacterSummary>(
+    built.dataSql, built.countSql, built.dataParams, pagination, rowToSummary, built.countParams,
+  );
+}
+
+type DiscoverSummariesQuery =
+  | { kind: "empty" }
+  | {
+    kind: "query";
+    dataSql: string;
+    dataParams: any[];
+    countSql: string;
+    countParams: any[];
+  };
+
+function buildCharacterSummariesDiscoverQuery(
+  userId: string,
+  pagination: PaginationParams,
+  options: SummaryQueryOptions = {}
+): DiscoverSummariesQuery {
   const nowSeconds = Math.floor(Date.now() / 1000);
   const shuffleSeed = normalizeShuffleSeed(options.seed);
   const { search, tags, excludeTags, favoriteIds, filterMode = "all" } = options;
   const scope = options.scope === undefined ? undefined : normalizeCharacterLibraryScope(options.scope);
 
   if (filterMode === "favorites" && (!favoriteIds || favoriteIds.length === 0)) {
-    return {
-      data: [],
-      total: 0,
-      limit: pagination.limit,
-      offset: pagination.offset,
-    };
+    return { kind: "empty" };
   }
 
   const whereClauses: string[] = ["c.user_id = ?", "c.deleting = 0"];
@@ -390,12 +457,9 @@ function listCharacterSummariesDiscover(
   const shuffleKeySql = buildSeededShuffleSql(shuffleSeed);
   const shuffleValueSql = buildSeededShuffleValueSql(shuffleSeed);
 
-  const countRow = db
-    .query(`SELECT COUNT(*) as count FROM characters c ${extraJoin} WHERE ${whereStr}`)
-    .get(...searchSql.joinParams, ...whereParams) as { count: number } | null;
-  const total = countRow?.count ?? 0;
-
-  const dataSql = `
+  return {
+    kind: "query",
+    dataSql: `
     SELECT ${SUMMARY_COLUMNS}
     FROM characters c
     ${extraJoin}
@@ -412,27 +476,36 @@ function listCharacterSummariesDiscover(
              ${shuffleKeySql} ASC,
              c.updated_at DESC,
              c.id ASC
-    LIMIT ? OFFSET ?
-  `;
-
-  // Params: chats subquery userId, then where params, then discover params, then pagination
-  const rows = db
-    .query(dataSql)
-    .all(
-      ...searchSql.joinParams,
-      userId,
-      ...whereParams,
-      nowSeconds,
-      pagination.limit,
-      pagination.offset,
-    ) as any[];
-
-  return {
-    data: rows.map(rowToSummary),
-    total,
-    limit: pagination.limit,
-    offset: pagination.offset,
+  `,
+    // Params: chats subquery userId, then where params, then discover params.
+    dataParams: [...searchSql.joinParams, userId, ...whereParams, nowSeconds],
+    countSql: `SELECT COUNT(*) as count FROM characters c ${extraJoin} WHERE ${whereStr}`,
+    countParams: [...searchSql.joinParams, ...whereParams],
   };
+}
+
+function listCharacterSummariesDiscover(
+  userId: string,
+  pagination: PaginationParams,
+  options: SummaryQueryOptions = {}
+): PaginatedResult<CharacterSummary> {
+  const built = buildCharacterSummariesDiscoverQuery(userId, pagination, options);
+  if (built.kind === "empty") return emptySummaries(pagination);
+  return paginatedQuery(
+    built.dataSql, built.countSql, built.dataParams, pagination, rowToSummary, built.countParams,
+  );
+}
+
+async function listCharacterSummariesDiscoverAsync(
+  userId: string,
+  pagination: PaginationParams,
+  options: SummaryQueryOptions = {}
+): Promise<PaginatedResult<CharacterSummary>> {
+  const built = buildCharacterSummariesDiscoverQuery(userId, pagination, options);
+  if (built.kind === "empty") return emptySummaries(pagination);
+  return paginatedQueryAsync<any, CharacterSummary>(
+    built.dataSql, built.countSql, built.dataParams, pagination, rowToSummary, built.countParams,
+  );
 }
 
 // ─── Tags query ───────────────────────────────────────────────────────────
@@ -447,6 +520,16 @@ export function listCharacterTags(userId: string): { tag: string; count: number 
     )
     .all(userId) as any[];
   return rows;
+}
+
+export async function listCharacterTagsAsync(userId: string): Promise<{ tag: string; count: number }[]> {
+  return readDatabaseRows<{ tag: string; count: number }>(
+    `SELECT value as tag, COUNT(*) as count
+     FROM characters, json_each(characters.tags)
+     WHERE user_id = ?
+     GROUP BY value ORDER BY count DESC`,
+    [userId],
+  );
 }
 
 // ─── Bulk tag update (batch-select bar) ───────────────────────────────────
@@ -690,11 +773,7 @@ export function listCharacterExtensions(userId: string): Array<{ id: string; nam
   });
 }
 
-export function listCharacters(
-  userId: string,
-  pagination: PaginationParams,
-  options: ListCharactersOptions = {},
-): PaginatedResult<Character> {
+function characterListWhere(userId: string, options: ListCharactersOptions): { whereStr: string; whereParams: unknown[] } {
   const whereClauses = ["user_id = ?", "deleting = 0"];
   const whereParams: unknown[] = [userId];
   if (options.includeSystem === false) {
@@ -702,8 +781,32 @@ export function listCharacters(
     whereClauses.push(`NOT ${exclusion.sql}`);
     whereParams.push(...exclusion.params);
   }
-  const whereStr = whereClauses.join(" AND ");
+  return { whereStr: whereClauses.join(" AND "), whereParams };
+}
+
+export function listCharacters(
+  userId: string,
+  pagination: PaginationParams,
+  options: ListCharactersOptions = {},
+): PaginatedResult<Character> {
+  const { whereStr, whereParams } = characterListWhere(userId, options);
   return paginatedQuery(
+    `SELECT * FROM characters WHERE ${whereStr} ORDER BY updated_at DESC`,
+    `SELECT COUNT(*) as count FROM characters WHERE ${whereStr}`,
+    whereParams,
+    pagination,
+    rowToCharacter
+  );
+}
+
+/** Off-thread variant: the character browser must never block the event loop. */
+export function listCharactersAsync(
+  userId: string,
+  pagination: PaginationParams,
+  options: ListCharactersOptions = {},
+): Promise<PaginatedResult<Character>> {
+  const { whereStr, whereParams } = characterListWhere(userId, options);
+  return paginatedQueryAsync<any, Character>(
     `SELECT * FROM characters WHERE ${whereStr} ORDER BY updated_at DESC`,
     `SELECT COUNT(*) as count FROM characters WHERE ${whereStr}`,
     whereParams,
@@ -716,6 +819,16 @@ export function listCharacters(
 type CharacterIndexItem = Pick<Character, 'id' | 'name' | 'avatar_path' | 'image_id' | 'creator' | 'folder' | 'library_scope' | 'tags' | 'created_at' | 'updated_at'> & { avatar_crop_image_id: string | null };
 export function listCharacterIndex(userId: string, pagination: PaginationParams): PaginatedResult<CharacterIndexItem> {
   return paginatedQuery<any, CharacterIndexItem>(
+    `SELECT id, name, avatar_path, image_id, creator, folder, library_scope, tags, created_at, updated_at,
+      CASE WHEN json_valid(extensions) THEN json_extract(extensions, '$.avatar_crop_image_id') END AS avatar_crop_image_id
+     FROM characters WHERE user_id = ? AND deleting = 0 ORDER BY id`,
+    'SELECT COUNT(*) AS count FROM characters WHERE user_id = ? AND deleting = 0',
+    [userId], pagination, row => ({ ...row, tags: JSON.parse(row.tags) }),
+  );
+}
+
+export function listCharacterIndexAsync(userId: string, pagination: PaginationParams): Promise<PaginatedResult<CharacterIndexItem>> {
+  return paginatedQueryAsync<any, CharacterIndexItem>(
     `SELECT id, name, avatar_path, image_id, creator, folder, library_scope, tags, created_at, updated_at,
       CASE WHEN json_valid(extensions) THEN json_extract(extensions, '$.avatar_crop_image_id') END AS avatar_crop_image_id
      FROM characters WHERE user_id = ? AND deleting = 0 ORDER BY id`,
@@ -780,6 +893,51 @@ export function listCharactersDiscover(
     offset: pagination.offset,
   };
 }
+
+/** Off-thread variant of {@link listCharactersDiscover}. */
+export async function listCharactersDiscoverAsync(
+  userId: string,
+  pagination: PaginationParams,
+  seed?: number
+): Promise<PaginatedResult<Character>> {
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const shuffleSeed = normalizeShuffleSeed(seed);
+  const discoverBoostSql = buildDiscoverBoostSql();
+  const shuffleKeySql = buildSeededShuffleSql(shuffleSeed);
+  const shuffleValueSql = buildSeededShuffleValueSql(shuffleSeed);
+
+  const dataSql = `
+    SELECT c.*
+    FROM characters c
+    LEFT JOIN (
+      SELECT character_id,
+             COUNT(*)        AS chat_count,
+             MAX(updated_at) AS last_chat_at
+      FROM chats
+      WHERE user_id = ? AND COALESCE(json_extract(metadata, '$.group'), 0) != 1
+      GROUP BY character_id
+    ) cs ON cs.character_id = c.id
+    WHERE c.user_id = ? AND c.deleting = 0
+    ORDER BY ((${shuffleValueSql}) - (${discoverBoostSql})) ASC,
+             ${shuffleKeySql} ASC,
+             c.updated_at DESC,
+             c.id ASC
+    LIMIT ? OFFSET ?
+  `;
+
+  const { rows, total } = await executeDatabaseOperation<{ rows: any[]; total: number }>({
+    kind: "pagination",
+    dataSql: dataSql.replace(/\n\s*LIMIT \? OFFSET \?\s*$/, "\n"),
+    countSql: "SELECT COUNT(*) as count FROM characters WHERE user_id = ? AND deleting = 0",
+    bindings: [userId, userId, nowSeconds],
+    countBindings: [userId],
+    limit: pagination.limit,
+    offset: pagination.offset,
+  });
+
+  return { data: rows.map(rowToCharacter), total, limit: pagination.limit, offset: pagination.offset };
+}
+
 
 // Prepared statement for hot-path character fetch
 let _stmtCharById: ReturnType<ReturnType<typeof getDb>["query"]> | null = null;

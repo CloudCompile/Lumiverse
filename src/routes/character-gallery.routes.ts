@@ -30,11 +30,11 @@ function partitionBySize(files: File[]): {
 }
 
 // GET / — list gallery items for a character
-app.get("/", (c) => {
+app.get("/", async (c) => {
   const userId = c.get("userId");
   const characterId = c.req.param("characterId");
   if (!characterId) return c.json({ error: "characterId is required" }, 400);
-  const items = svc.listGallery(userId, characterId);
+  const items = await svc.listGalleryAsync(userId, characterId);
   return c.json(items);
 });
 

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { unzipSync } from "fflate";
-import { getCharacter, updateCharacter, updateCharacterExtensions, type UpdateCharacterOptions } from "./characters.service";
+import { getCharacter, getCharacterAsync, updateCharacter, updateCharacterExtensions, type UpdateCharacterOptions } from "./characters.service";
 import { uploadImage, uploadImages } from "./images.service";
 import type { Character } from "../types/character";
 
@@ -53,6 +53,13 @@ function getExtensions(character: Character): Record<string, any> {
 
 export function getExpressionConfig(userId: string, characterId: string): ExpressionConfig | null {
   const character = getCharacter(userId, characterId);
+  if (!character) return null;
+  return readExpressionConfig(getExtensions(character));
+}
+
+/** Off-thread variant: read on every character open. */
+export async function getExpressionConfigAsync(userId: string, characterId: string): Promise<ExpressionConfig | null> {
+  const character = await getCharacterAsync(userId, characterId);
   if (!character) return null;
   return readExpressionConfig(getExtensions(character));
 }
@@ -313,6 +320,13 @@ export type ExpressionGroups = Record<string, Record<string, string>>;
  */
 export function getExpressionGroups(userId: string, characterId: string): ExpressionGroups | null {
   const character = getCharacter(userId, characterId);
+  if (!character) return null;
+  return readExpressionGroups(getExtensions(character));
+}
+
+/** Off-thread variant: called on every character open to pick expression art. */
+export async function getExpressionGroupsAsync(userId: string, characterId: string): Promise<ExpressionGroups | null> {
+  const character = await getCharacterAsync(userId, characterId);
   if (!character) return null;
   return readExpressionGroups(getExtensions(character));
 }

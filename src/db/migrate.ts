@@ -1,7 +1,8 @@
 import { Database } from "bun:sqlite";
-import { readdirSync, existsSync, statSync, unlinkSync } from "node:fs";
+import { readdirSync, existsSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { healCorruptDatabase } from "./maintenance";
+import { reconcileSchemaObjects } from "./schema-objects";
 
 /**
  * All migration files that are baked into baseline.sql.
@@ -464,6 +465,41 @@ export async function runMigrations(db: Database, migrationsDir?: string): Promi
     })();
   }
 
+  // ── Reconcile indexes and triggers declared by the baseline ───────────────
+  // `_migrations` records a migration as applied when its tables exist, so a
+  // database bootstrapped from an older baseline, or restored from a dump that
+  // carried only tables, keeps the stamp while the index/trigger block never
+  // runs. Repair those objects here so query plans cannot silently degrade to
+  // full table scans, and report anything that still could not be created.
+  ensureBaselineSchemaObjects(db);
+
   // ── Clean up squashed migration files on release installs ─────────────────
   cleanupOldMigrations(dir, db);
+}
+
+function ensureBaselineSchemaObjects(db: Database): void {
+  const baselinePath = join(import.meta.dir, "baseline.sql");
+  if (!existsSync(baselinePath) || !statSync(baselinePath).isFile()) return;
+  let baselineSql: string;
+  try {
+    baselineSql = readFileSync(baselinePath, "utf8");
+  } catch (err) {
+    console.warn(`[db] Unable to read baseline schema for index reconciliation: ${String(err)}`);
+    return;
+  }
+  const result = reconcileSchemaObjects(db, baselineSql);
+  if (result.repaired.length > 0) {
+    const summary = `[db] Repaired ${result.repaired.length} missing schema object(s) in ${Math.round(result.durationMs)}ms`;
+    console.log(`${summary}: ${result.repaired.map((object) => object.name).join(", ")}`);
+  }
+  for (const failure of result.failed) {
+    console.warn(`[db] Could not create declared ${failure.kind} ${failure.name}: ${failure.error}`);
+  }
+  const stillMissing = [...result.missing.indexes, ...result.missing.triggers];
+  if (stillMissing.length > 0) {
+    console.warn(
+      `[db] WARNING: ${stillMissing.length} of ${result.declared} declared schema object(s) are missing; ` +
+      `queries that rely on them will scan full tables: ${stillMissing.join(", ")}`,
+    );
+  }
 }

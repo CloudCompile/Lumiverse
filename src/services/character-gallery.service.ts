@@ -5,7 +5,8 @@ import { readDatabaseRow } from '../db/queries';
 import { GALLERY_REFERENCE_NAMES_KEY } from '../db/gallery-operations';
 export { GALLERY_REFERENCE_NAMES_KEY } from '../db/gallery-operations';
 import { deleteImageIfUnreferenced, deleteImageIfUnreferencedAsync, uploadImageDeferred } from "./images.service";
-import { getCharacter, updateCharacter, getCharacterAsync, rowToCharacter, collectCharacterImageIds } from "./characters.service";
+import { getCharacter, updateCharacter, getCharacterAsync, updateCharacterAsync, rowToCharacter, collectCharacterImageIds } from "./characters.service";
+import type { Character } from "../types/character";
 import type { CharacterGalleryItem, GalleryItemRemoval } from "../types/character-gallery";
 import { safeFetch } from "../utils/safe-fetch";
 import { eventBus } from "../ws/bus";
@@ -118,6 +119,43 @@ export function listGallery(
   return rows.map((row) => rowToGalleryItem(row, registration.assetMap, registration.referenceNames));
 }
 
+/**
+ * Off-thread variant of {@link listGallery}. The gallery page is read on every
+ * character open, so its row read and character lookup stay out of the event loop.
+ */
+export async function listGalleryAsync(
+  userId: string,
+  characterId: string,
+  options: { registerReferences?: boolean } = {},
+): Promise<CharacterGalleryItem[]> {
+  const rows = await executeDatabaseOperation<any[]>({
+    kind: "read",
+    statement: {
+      sql: `SELECT g.id, g.image_id, g.caption, g.sort_order, g.created_at,
+              i.width, i.height, i.mime_type
+       FROM character_gallery g
+       JOIN images i ON i.id = g.image_id
+       WHERE g.user_id = ? AND g.character_id = ?
+       ORDER BY g.sort_order`,
+      bindings: [userId, characterId],
+      mode: "all",
+    },
+  });
+
+  let registration: GalleryReferenceRegistration;
+  if (options.registerReferences === false) {
+    // Read-only consumers retain saved references and legacy item-ID fallbacks.
+    const character = await getCharacterAsync(userId, characterId);
+    registration = {
+      assetMap: asStringMap(character?.extensions?.risu_asset_map),
+      referenceNames: asStringMap(character?.extensions?.[GALLERY_REFERENCE_NAMES_KEY]),
+    };
+  } else {
+    registration = await registerGalleryReferencesAsync(userId, characterId, rows);
+  }
+  return rows.map((row) => rowToGalleryItem(row, registration.assetMap, registration.referenceNames));
+}
+
 /** Read captions without resolving or registering gallery references. */
 export function getGalleryCaptions(userId: string, characterId: string): Map<string, string> {
   const rows = getDb().query<{ image_id: string; caption: string }, [string, string]>(
@@ -150,14 +188,20 @@ function replaceGalleryReferencesDeep(value: unknown, replacements: Map<string, 
   );
 }
 
-export function registerGalleryReferences(
-  userId: string,
-  characterId: string,
+interface GalleryReferencePlan {
+  assetMap: Record<string, string>;
+  referenceNames: Record<string, string>;
+  updates: Parameters<typeof updateCharacter>[2] | null;
+}
+
+/**
+ * Pure computation of the reference bookkeeping for a gallery page. Split out so
+ * the same work can run against a character fetched in-process or off-thread.
+ */
+function planGalleryReferenceRegistration(
+  character: Character,
   items: Array<Pick<CharacterGalleryItem, "id" | "image_id">>,
-): GalleryReferenceRegistration {
-  if (items.length === 0) return { assetMap: {}, referenceNames: {} };
-  const character = getCharacter(userId, characterId);
-  if (!character) return { assetMap: {}, referenceNames: {} };
+): GalleryReferencePlan {
   const assetMap = asStringMap(character.extensions?.risu_asset_map);
   const referenceNames = asStringMap(character.extensions?.[GALLERY_REFERENCE_NAMES_KEY]);
   let changed = false;
@@ -184,9 +228,10 @@ export function registerGalleryReferences(
     const legacyReference = createGalleryImageReference(item.id);
     if (legacyReference !== reference) replacements.set(legacyReference, reference);
   }
+  let updates: Parameters<typeof updateCharacter>[2] | null = null;
   if (changed) {
     const replace = (value: string) => replaceGalleryReferences(value, replacements);
-    const updates: Parameters<typeof updateCharacter>[2] = {
+    updates = {
       extensions: {
         ...(character.extensions || {}),
         risu_asset_map: assetMap,
@@ -214,9 +259,34 @@ export function registerGalleryReferences(
     if (nextAlternateGreetings.some((value, index) => value !== alternateGreetings[index])) {
       updates.alternate_greetings = nextAlternateGreetings;
     }
-    updateCharacter(userId, characterId, updates);
   }
-  return { assetMap, referenceNames };
+  return { assetMap, referenceNames, updates };
+}
+
+export function registerGalleryReferences(
+  userId: string,
+  characterId: string,
+  items: Array<Pick<CharacterGalleryItem, "id" | "image_id">>,
+): GalleryReferenceRegistration {
+  if (items.length === 0) return { assetMap: {}, referenceNames: {} };
+  const character = getCharacter(userId, characterId);
+  if (!character) return { assetMap: {}, referenceNames: {} };
+  const plan = planGalleryReferenceRegistration(character, items);
+  if (plan.updates) updateCharacter(userId, characterId, plan.updates);
+  return { assetMap: plan.assetMap, referenceNames: plan.referenceNames };
+}
+
+async function registerGalleryReferencesAsync(
+  userId: string,
+  characterId: string,
+  items: Array<Pick<CharacterGalleryItem, "id" | "image_id">>,
+): Promise<GalleryReferenceRegistration> {
+  if (items.length === 0) return { assetMap: {}, referenceNames: {} };
+  const character = await getCharacterAsync(userId, characterId);
+  if (!character) return { assetMap: {}, referenceNames: {} };
+  const plan = planGalleryReferenceRegistration(character, items);
+  if (plan.updates) await updateCharacterAsync(userId, characterId, plan.updates);
+  return { assetMap: plan.assetMap, referenceNames: plan.referenceNames };
 }
 
 export function addToGallery(
