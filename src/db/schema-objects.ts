@@ -21,8 +21,11 @@ export interface DeclaredSchemaObject {
 }
 
 const STATEMENT_START = /^CREATE\s+(UNIQUE\s+)?(INDEX|TRIGGER)\s+(?:IF\s+NOT\s+EXISTS\s+)?["`[]?([A-Za-z_][\w$]*)["`\]]?/i;
-const TRIGGER_END = /^\s*END\s*;\s*$/i;
+// A trigger ends at its own `END;`, which may close a multi-line body or sit at
+// the tail of a single-line statement.
+const TRIGGER_END = /(?:^|[\s;])END\s*;\s*$/i;
 const BODY_OPEN = /\bBEGIN\b/i;
+const DECLARATION = /\bCREATE\s+(?:UNIQUE\s+)?(?:INDEX|TRIGGER)\b/gi;
 
 export function parseDeclaredSchemaObjects(sql: string): DeclaredSchemaObject[] {
   const lines = sql.split(/\r?\n/);
@@ -88,8 +91,21 @@ export function findMissingSchemaObjects(
   return missing;
 }
 
+/**
+ * Count the declarations actually present in the file, independent of the line
+ * scan. Callers compare it against the parsed count: a baseline reformatted onto
+ * one line, or behind a comment marker, would otherwise reconcile nothing while
+ * looking healthy. Comments are stripped so prose about an index cannot inflate
+ * the count.
+ */
+export function countDeclaredSchemaStatements(sql: string): number {
+  const withoutComments = sql.replace(/\/\*[\s\S]*?\*\//g, "").replace(/--[^\n]*/g, "");
+  return [...withoutComments.matchAll(DECLARATION)].length;
+}
+
 export interface SchemaReconciliationResult {
   declared: number;
+  declarationsInFile: number;
   repaired: DeclaredSchemaObject[];
   failed: { name: string; kind: "index" | "trigger"; error: string }[];
   missing: MissingSchemaObjects;
@@ -128,6 +144,7 @@ export function reconcileSchemaObjects(
 
   return {
     declared: declared.length,
+    declarationsInFile: countDeclaredSchemaStatements(baselineSql),
     repaired,
     failed,
     missing: findMissingSchemaObjects(db, declared),

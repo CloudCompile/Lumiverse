@@ -2,6 +2,7 @@ import { uuidv4 } from "../utils/uuid";
 import { getDb } from "../db/connection";
 import { executeDatabaseOperation, type DatabaseExecutionOptions } from "../db/execution";
 import { readDatabaseRow, readDatabaseRows } from "../db/queries";
+import type { SQLQueryBindings } from "bun:sqlite";
 import { mutateChatWithDb } from "../db/chat-operations";
 import {
   InvalidCharacterLibraryScopeError, normalizeCharacterLibraryScope,
@@ -773,9 +774,9 @@ export function listCharacterExtensions(userId: string): Array<{ id: string; nam
   });
 }
 
-function characterListWhere(userId: string, options: ListCharactersOptions): { whereStr: string; whereParams: unknown[] } {
+function characterListWhere(userId: string, options: ListCharactersOptions): { whereStr: string; whereParams: SQLQueryBindings[] } {
   const whereClauses = ["user_id = ?", "deleting = 0"];
-  const whereParams: unknown[] = [userId];
+  const whereParams: SQLQueryBindings[] = [userId];
   if (options.includeSystem === false) {
     const exclusion = libraryHiddenCharacterSqlPredicate();
     whereClauses.push(`NOT ${exclusion.sql}`);

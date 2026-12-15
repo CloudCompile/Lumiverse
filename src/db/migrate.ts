@@ -488,6 +488,19 @@ function ensureBaselineSchemaObjects(db: Database): void {
     return;
   }
   const result = reconcileSchemaObjects(db, baselineSql);
+  // Reconciliation is only as good as the parse. A baseline that stops matching
+  // the scanner would otherwise "repair" nothing while looking perfectly healthy.
+  if (result.declared === 0) {
+    console.warn(
+      "[db] WARNING: baseline schema declared no indexes or triggers; reconciliation did nothing. " +
+      "Check that baseline.sql still puts CREATE INDEX/CREATE TRIGGER at the start of a line.",
+    );
+  } else if (result.declarationsInFile > result.declared) {
+    console.warn(
+      `[db] WARNING: parsed ${result.declared} of ${result.declarationsInFile} schema declarations in baseline.sql; ` +
+      "the scanning rules may no longer match its formatting.",
+    );
+  }
   if (result.repaired.length > 0) {
     const summary = `[db] Repaired ${result.repaired.length} missing schema object(s) in ${Math.round(result.durationMs)}ms`;
     console.log(`${summary}: ${result.repaired.map((object) => object.name).join(", ")}`);
