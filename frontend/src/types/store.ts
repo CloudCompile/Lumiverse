@@ -791,6 +791,8 @@ export interface SettingsSlice {
   charactersPerPage: number
   personasPerPage: number
   messagesPerPage: number
+  /** How many recent chats to read ahead so switching feels instant. 0 disables. */
+  chatPrefetchCount: number
   chatDisplayMode: 'minimal' | 'immersive' | 'bubble'
   /** Show the selected greeting's artwork with the starting message. Opt-in. */
   showGreetingImage: boolean

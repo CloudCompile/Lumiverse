@@ -1,4 +1,5 @@
 import { chatHistoryPath } from '@/lib/chatHistoryPath'
+import { prefetchChatOpen, stagePrefetchedChatOpen, warmChatOpenPrefetch } from '@/lib/chat-open-prefetch'
 import { useState, useEffect, useCallback, useMemo, useRef, memo, type MouseEvent as ReactMouseEvent, type Ref, type RefObject } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -579,7 +580,16 @@ const ChatCard = memo(function ChatCard({ item, animateEntry, eagerImages, shift
     }
   }, [])
 
+  const handleIntent = useCallback(() => {
+    // Hovering a card is the strongest available signal that it is about to be
+    // opened, so start the read now instead of on click. Peers do not own
+    // multiplayer chats, so those keep their normal join path.
+    if (item.multiplayer) return
+    prefetchChatOpen(item.latest_chat_id, useStore.getState().messagesPerPage || 50)
+  }, [item.latest_chat_id, item.multiplayer])
+
   const handleMouseEnter = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
+    handleIntent()
     const tilt = tiltRef.current
     if (!tilt) return
     if (parallaxReleaseRef.current !== null) clearTimeout(parallaxReleaseRef.current)
@@ -588,7 +598,7 @@ const ChatCard = memo(function ChatCard({ item, animateEntry, eagerImages, shift
     rectRef.current = tilt.getBoundingClientRect()
     tilt.classList.add(styles.tilting)
     scheduleParallax(e.clientX, e.clientY)
-  }, [scheduleParallax])
+  }, [handleIntent, scheduleParallax])
 
   const handleMouseMove = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     if (!rectRef.current) return
@@ -629,6 +639,7 @@ const ChatCard = memo(function ChatCard({ item, animateEntry, eagerImages, shift
       onMouseEnter={handleMouseEnter}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
+      onTouchStart={handleIntent}
       {...longPress}
     >
       <div
@@ -692,6 +703,12 @@ const ChatCard = memo(function ChatCard({ item, animateEntry, eagerImages, shift
 
 const ChatListItem = memo(function ChatListItem({ item, animateEntry, eagerImages, shiftPressed, onClick, onDeleteChat, onDeleteAllChats, onRemoveFromRecent, onOpenContextMenu }: ChatCardProps) {
   const handleClick = useCallback(() => onClick(item), [onClick, item])
+  // Touch fires this before the click, which is coarser than hover but still
+  // gives the read a head start on mobile.
+  const handleIntent = useCallback(() => {
+    if (item.multiplayer) return
+    prefetchChatOpen(item.latest_chat_id, useStore.getState().messagesPerPage || 50)
+  }, [item.latest_chat_id, item.multiplayer])
   const handleDelete = useMemo(() => {
     if (item.is_group && item.chat_count > 1) return undefined
     return () => {
@@ -724,6 +741,8 @@ const ChatListItem = memo(function ChatListItem({ item, animateEntry, eagerImage
   return (
     <div
       className={clsx(styles.listItem, animateEntry && styles.listItemEntry, isGroup && styles.listItemGroup, isFavorite && styles.favoriteListItem)}
+      onPointerEnter={handleIntent}
+      onTouchStart={handleIntent}
       {...longPress}
     >
       {showDeleteButton && (
@@ -939,6 +958,7 @@ function LandingPageNative() {
   const landingHiddenCharacterIds = useStore((s) => s.landingHiddenCharacterIds)
   const pinFavorites = useStore((s) => s.landingPinFavorites)
   const settingsLoaded = useStore((s) => s.settingsLoaded)
+  const chatPrefetchCount = useStore((s) => s.chatPrefetchCount)
   const openModal = useStore((s) => s.openModal)
   const toggleFavorite = useStore((s) => s.toggleFavorite)
   const setEditingCharacterId = useStore((s) => s.setEditingCharacterId)
@@ -1078,6 +1098,17 @@ function LandingPageNative() {
     restoredSnapshot?.items ?? [],
     useStore.getState().characters,
   ))
+  // Touch has no hover to hang a speculative read on, so warm the top of the
+  // list while the surface is idle. Bounded to a couple of reads, skipped on
+  // Save-Data and slow connections, and deduplicated by the prefetch cache.
+  useEffect(() => {
+    if (!chatsSurfaceReady) return
+    warmChatOpenPrefetch(
+      items.filter((item) => !item.multiplayer).map((item) => item.latest_chat_id),
+      useStore.getState().messagesPerPage || 50,
+      useStore.getState().chatPrefetchCount,
+    )
+  }, [chatsSurfaceReady, items, chatPrefetchCount])
   const [loading, setLoading] = useState(() => !restoredSnapshot)
   const [loadingMore, setLoadingMore] = useState(false)
   useEffect(() => {
@@ -1576,6 +1607,10 @@ function LandingPageNative() {
       window.clearTimeout(chatNavigationTimerRef.current)
       chatNavigationTimerRef.current = null
     }
+    // A hover-started read is usually settled by the time the leave animation
+    // finishes. Staging it lets the route change hydrate the target chat in the
+    // same store write that clears the previous one, so no empty list paints.
+    stagePrefetchedChatOpen(target.chatId, useStore.getState().messagesPerPage || 50)
     if (target.messageId) navigate(chatHistoryPath(target.chatId, target.messageId), { state: { historyQuery: target.query } })
     else navigate(chatHistoryPath(target.chatId))
   }, [navigate])

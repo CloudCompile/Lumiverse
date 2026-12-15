@@ -25,7 +25,6 @@ import {
   type ProviderRegistryProjection,
 } from './provider-registry-projection'
 import { hasUnsavedSettings, settingsUpdateKeys, shouldReloadSettingsAfterUpdate } from '@/store/slices/settings'
-import { routeBackendMessage, routeFrontendProcessEvent, loadFrontendExtension } from '@/lib/spindle/loader'
 import { applyMessageTagRuntimeCapabilityChange } from '@/lib/spindle/message-tag-runtime-readiness'
 import { applyHostAction, type HostActionRuntime } from '@/lib/spindle/host-actions'
 import { spindleApi } from '@/api/spindle'
@@ -472,6 +471,34 @@ async function refreshLoomRegistry() {
       },
     ]),
   ))
+}
+
+type SpindleLoaderModule = typeof import('@/lib/spindle/loader')
+
+// The extension host carries the whole Spindle UI surface (client API, DOM
+// helpers, native component fallbacks). Importing it eagerly put roughly 900KB
+// of extension machinery on the first-paint critical path for every user,
+// including those with no extensions installed, so it now loads on first use.
+let spindleLoaderPromise: Promise<SpindleLoaderModule> | null = null
+let spindleLoaderChain: Promise<void> = Promise.resolve()
+
+function loadSpindleLoader(): Promise<SpindleLoaderModule> {
+  spindleLoaderPromise ??= import('@/lib/spindle/loader').catch((error) => {
+    // A failed load must not poison later attempts.
+    spindleLoaderPromise = null
+    throw error
+  })
+  return spindleLoaderPromise
+}
+
+/**
+ * Dispatches extension traffic through one ordered chain so the socket loop
+ * never blocks and messages keep their arrival order across the lazy import.
+ */
+function withSpindleLoader(run: (loader: SpindleLoaderModule) => void): void {
+  spindleLoaderChain = spindleLoaderChain
+    .then(async () => run(await loadSpindleLoader()))
+    .catch((error) => console.error('[Spindle] Extension message routing failed:', error))
 }
 
 export function useWebSocket() {
@@ -1694,7 +1721,9 @@ export function useWebSocket() {
             spindleApi.clearManifestCache(payload.extensionId)
             spindleApi.getManifest(payload.extensionId, { force: true })
               .then((manifest) => {
-                if (isCurrentAccount()) return loadFrontendExtension(payload.extensionId!, manifest, true)
+                if (isCurrentAccount()) {
+                  return loadSpindleLoader().then((loader) => loader.loadFrontendExtension(payload.extensionId!, manifest, true))
+                }
               })
               .catch((err) => console.error('[Spindle] Failed to reload frontend after update:', err))
           }
@@ -1786,37 +1815,41 @@ export function useWebSocket() {
       }),
 
       wsClient.on(EventType.SPINDLE_FRONTEND_MSG, (payload: { extensionId: string; data: unknown }) => {
-        routeBackendMessage(payload.extensionId, payload.data)
+        withSpindleLoader((loader) => loader.routeBackendMessage(payload.extensionId, payload.data))
       }),
 
       wsClient.on(EventType.SPINDLE_FRONTEND_PROCESS, (payload: { extensionId: string } & Record<string, unknown>) => {
         if (!payload?.extensionId || typeof payload.action !== 'string' || typeof payload.processId !== 'string') return
-        if (payload.action === 'spawn' && typeof payload.kind === 'string') {
-          routeFrontendProcessEvent(payload.extensionId, {
+        const extensionId = payload.extensionId
+        const action = payload.action
+        const processId = payload.processId
+        if (action === 'spawn' && typeof payload.kind === 'string') {
+          const kind = payload.kind
+          withSpindleLoader((loader) => loader.routeFrontendProcessEvent(extensionId, {
             action: 'spawn',
-            processId: payload.processId,
-            kind: payload.kind,
+            processId,
+            kind,
             key: typeof payload.key === 'string' ? payload.key : undefined,
             payload: payload.payload,
             metadata: payload.metadata && typeof payload.metadata === 'object' ? payload.metadata as Record<string, unknown> : undefined,
-          })
+          }))
           return
         }
-        if (payload.action === 'message') {
-          routeFrontendProcessEvent(payload.extensionId, {
+        if (action === 'message') {
+          withSpindleLoader((loader) => loader.routeFrontendProcessEvent(extensionId, {
             action: 'message',
-            processId: payload.processId,
+            processId,
             payload: payload.payload,
-          })
+          }))
           return
         }
-        if (payload.action === 'stop') {
-          routeFrontendProcessEvent(payload.extensionId, {
+        if (action === 'stop') {
+          withSpindleLoader((loader) => loader.routeFrontendProcessEvent(extensionId, {
             action: 'stop',
-            processId: payload.processId,
+            processId,
             reason: typeof payload.reason === 'string' ? payload.reason : undefined,
             ...(payload.force === true ? { force: true } : {}),
-          })
+          }))
         }
       }),
 
@@ -1975,7 +2008,7 @@ export function useWebSocket() {
       // on the backend-message channel (ctx.onBackendMessage).
       wsClient.on(EventType.MESSAGE_TAG_INTERCEPTED, (payload: { extensionId?: string } & Record<string, unknown>) => {
         if (typeof payload?.extensionId === 'string' && payload.extensionId) {
-          routeBackendMessage(payload.extensionId, payload)
+          withSpindleLoader((loader) => loader.routeBackendMessage(payload.extensionId, payload))
         }
       }),
 

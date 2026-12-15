@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { ArrowUp, List, ListChecks, LoaderCircle, Pencil, UserRound, X } from 'lucide-react'
 import { useStore } from '@/store'
 import { toast } from '@/lib/toast'
+import { takePrefetchedChatOpen } from '@/lib/chat-open-prefetch'
 import { chatsApi, messagesApi } from '@/api/chats'
 import { memoryCortexApi, CORTEX_REQUEST_EVENT, type CortexIngestionStatus, type CortexActivitySnapshot } from '@/api/memory-cortex'
 import { generateApi } from '@/api/generate'
@@ -738,7 +739,8 @@ export default function ChatView() {
 
         const metadataAtStart = useStore.getState().activeChatMetadata
         const charactersAtStart = useStore.getState().characters
-        const opened = await chatsApi.open(chatId, pageSize, { signal: abort.signal })
+        const opened = await (takePrefetchedChatOpen(chatId, pageSize)
+          ?? chatsApi.open(chatId, pageSize, { signal: abort.signal }))
         if (cancelled) return
 
         const activeState = useStore.getState()

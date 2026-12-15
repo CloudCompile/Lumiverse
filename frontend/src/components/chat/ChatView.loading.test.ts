@@ -48,6 +48,8 @@ function start(initial = {}, read = Promise.resolve(response()), recovery = Prom
     setOpenedChatId, setActiveChat: mock(), setMessages(data: unknown, total: number) { state.messages = data; state.total = total },
     recoverPooledGeneration: () => recovery, generateApi: { acknowledge }, loadoutsApi: { resolve: loadout },
     resolveCouncilForChat: async () => { throw new Error('No council binding') },
+    // No hover prefetch in these cases: the effect must read the chat itself.
+    takePrefetchedChatOpen: () => null,
     console: { error: (...args: unknown[]) => errors.push(args) },
   }
   const close = new Function(...Object.keys(deps), `${compiled}; return effect()`)(...Object.values(deps))

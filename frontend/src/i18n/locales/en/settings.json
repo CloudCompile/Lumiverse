@@ -576,7 +576,11 @@
     "preventDroppedMessageWarningHint": "Stop showing warning toasts when older chat messages are dropped from the generation context.",
     "swipeTitle": "Swipe Navigation",
     "swipeHelper": "Navigate message swipes using touch gestures (mobile) or arrow keys (desktop). Hold Shift and hover to target a specific message.",
-    "swipeGestures": "Enable swipe gestures & keyboard shortcuts"
+    "swipeGestures": "Enable swipe gestures & keyboard shortcuts",
+    "prefetchTitle": "Preload Recent Chats",
+    "prefetchHelper": "Read the first few chats in the background so opening them feels instant. Uses a small amount of data on mobile; skipped entirely when Save-Data is on.",
+    "prefetchCount": "CHATS TO PRELOAD",
+    "prefetchOff": "Off"
   },
   "extensions": {
     "title": "Extension Settings",

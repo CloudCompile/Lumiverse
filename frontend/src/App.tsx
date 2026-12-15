@@ -21,7 +21,6 @@ import AuthGuard from '@/components/auth/AuthGuard'
 import ActiveTabGuard from '@/components/auth/ActiveTabGuard'
 import ViewportDrawer from '@/components/panels/ViewportDrawer'
 import ModalContainer from '@/components/modals/ModalContainer'
-import SpindleUIManager from '@/components/spindle/SpindleUIManager'
 import ToastContainer from '@/components/shared/ToastContainer'
 import WindowFileDropHost from '@/components/shared/WindowFileDropHost'
 import ConnectionLostOverlay from '@/components/shared/ConnectionLostOverlay'
@@ -65,6 +64,9 @@ import { useIOSShortcuts } from '@/hooks/useIOSShortcuts'
 
 const CharacterEditorPage = lazy(() => import('@/components/panels/character-browser/CharacterEditorPage'))
 const CustomCSSDock = lazy(() => import('@/components/modals/CustomCSSDock'))
+// Extension UI is only needed once an extension contributes UI, so it must not
+// ride along with the app shell's first paint.
+const SpindleUIManager = lazy(() => import('@/components/spindle/SpindleUIManager'))
 
 
 export { acknowledgePendingConnectionsDeepLink }
@@ -436,7 +438,7 @@ function Application() {
                     <CustomCSSDock />
                   </Suspense>
                 )}
-                <SpindleUIManager />
+                <Suspense fallback={null}><SpindleUIManager /></Suspense>
                 <ToastContainer />
                 <ChatHeads />
                 <ConnectionLostOverlay />

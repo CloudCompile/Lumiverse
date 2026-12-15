@@ -51,6 +51,7 @@ export const DATA_KEYS: ReadonlySet<string> = new Set([
   'charactersPerPage',
   'personasPerPage',
   'messagesPerPage',
+  'chatPrefetchCount',
   'chatDisplayMode',
   'showGreetingImage',
   'greetingImagePosition',
@@ -195,6 +196,7 @@ function isValidSettingValue(key: string, value: unknown): boolean {
   if (key === 'chatImageSize') return isChatImageSize(value)
   if (key === 'chatImageAlignment') return isChatImageAlignment(value)
   if (key === 'chatImageTargets') return isChatImageTargets(value)
+  if (key === 'chatPrefetchCount') return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 10
   if (key === 'showGreetingImage') return typeof value === 'boolean'
   if (key === 'landingPinFavorites') return typeof value === 'boolean'
   if (key === 'showComposerFormattingBar') return typeof value === 'boolean'
@@ -767,6 +769,7 @@ export const createSettingsSlice: StateCreator<AppStore, [], [], SettingsSlice> 
   charactersPerPage: 50,
   personasPerPage: 24,
   messagesPerPage: 50,
+  chatPrefetchCount: 2,
   chatDisplayMode: 'minimal',
   showGreetingImage: false,
   greetingImagePosition: 'top',

@@ -1002,6 +1002,7 @@ function ChatSettings() {
   const chatContentMaxWidth = useStore((s) => s.chatContentMaxWidth)
   const centerChatWithSidebar = useStore((s) => s.centerChatWithSidebar)
   const messagesPerPage = useStore((s) => s.messagesPerPage)
+  const chatPrefetchCount = useStore((s) => s.chatPrefetchCount)
   const regenFeedback = useStore((s) => s.regenFeedback)
   const suppressContextDropWarnings = useStore((s) => s.suppressContextDropWarnings)
   const setSetting = useStore((s) => s.setSetting)
@@ -1285,6 +1286,27 @@ function ChatSettings() {
           </div>
         </div>
       )}
+
+      <h3 id={sectionAnchorId('chat', 'chatPrefetchCount')} className={sectionTitleClass} style={{ marginTop: 12 }}>{t('chat.prefetchTitle')}</h3>
+      <p className={styles.helperText}>
+        {t('chat.prefetchHelper')}
+      </p>
+
+      <div className={styles.field}>
+        <label className={styles.fieldLabel}>{t('chat.prefetchCount')}</label>
+        <div className={styles.segmented}>
+          {[0, 2, 4, 6, 10].map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={clsx(styles.segmentedBtn, (chatPrefetchCount ?? 2) === value && styles.segmentedBtnActive)}
+              onClick={() => setSetting('chatPrefetchCount', value)}
+            >
+              {value === 0 ? t('chat.prefetchOff') : value}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <h3 id={sectionAnchorId('chat', 'input')} className={sectionTitleClass} style={{ marginTop: 12 }}>{t('chat.inputTitle')}</h3>
 
