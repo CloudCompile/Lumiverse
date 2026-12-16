@@ -691,7 +691,7 @@ export default function ViewportDrawer({ duoLayout = null }: { duoLayout?: DuoLa
           </div>
         </button>}
 
-        <div className={styles.drawer} ref={drawerRef} data-lumiverse-surface="viewport-drawer" data-liquid-glass-surface="">
+        <div className={styles.drawer} ref={drawerRef} data-lumiverse-surface="viewport-drawer">
           {!isMobile && drawerOpen && !pinned && (
             <div
               className={styles.resizeHandle}
@@ -848,6 +848,7 @@ export default function ViewportDrawer({ duoLayout = null }: { duoLayout?: DuoLa
                 !activeFolder && (activeTab === 'council' || activeTab === 'loom' || activeTab === 'lumi' || activeTab === 'browser' || activeTab === 'lorebook') && styles.panelContentFull,
               )}
               ref={panelContentRef}
+              data-safe-media=""
             >
               {activeFolder?.type === 'folder' ? (
                 <div className={styles.folderPanel}>

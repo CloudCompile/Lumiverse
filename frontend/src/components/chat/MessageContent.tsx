@@ -1,5 +1,6 @@
 import { useMemo, useRef, useLayoutEffect, useState, useEffect, useCallback, useSyncExternalStore, useDeferredValue } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSafeView } from '@/lib/safeView'
 import { ChevronDown } from 'lucide-react'
 import { marked } from 'marked'
 import { highlightCode } from '@/lib/codeHighlight'
@@ -465,6 +466,24 @@ const VOID_HTML_TAGS = new Set([
 ])
 
 const ISLAND_BASE_CSS = `
+  :host([data-safe-veil]) {
+    color: color-mix(in srgb, var(--lumiverse-bg) 94%, var(--lumiverse-text) 6%) !important;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  :host([data-safe-veil]) * {
+    color: inherit !important;
+    -webkit-text-fill-color: currentColor !important;
+    text-shadow: none !important;
+    text-decoration-color: transparent !important;
+    background-image: none !important;
+  }
+  :host([data-safe-veil]) img,
+  :host([data-safe-veil]) video,
+  :host([data-safe-veil]) iframe,
+  :host([data-safe-veil]) canvas {
+    visibility: hidden !important;
+  }
   :host {
     display: flow-root;
     position: relative;
@@ -1417,6 +1436,7 @@ function notifyMessageContentLayout(el: HTMLElement): void {
 
 export function IsolatedHtml({ html, isStreaming }: { html: string; isStreaming: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
+  const safeView = useSafeView()
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -1476,7 +1496,14 @@ export function IsolatedHtml({ html, isStreaming }: { html: string; isStreaming:
     }
   }, [isStreaming])
 
-  return <div ref={ref} className={styles.htmlIsland} data-lumiverse-html-island />
+  return (
+    <div
+      ref={ref}
+      className={styles.htmlIsland}
+      data-lumiverse-html-island
+      data-safe-veil={safeView ? '' : undefined}
+    />
+  )
 }
 
 const CHAT_FIND_HIGHLIGHT_ATTR = 'data-chat-find-highlight'
@@ -1667,7 +1694,7 @@ export function ProseHtml({ html, className, skipInlineCardWrapping = false }: {
     notifyMessageContentLayout(el)
   }, [html, skipInlineCardWrapping])
 
-  return <div ref={ref} className={className} />
+  return <div ref={ref} className={className} data-safe-text="" data-safe-media="" />
 }
 function TrustedYouTubeEmbed({ embed }: { embed: TrustedYouTubeEmbed }) {
   return (

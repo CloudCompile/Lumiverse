@@ -84,6 +84,8 @@ function GreetingImageFrame({ src, position, alt, onError, onReady }: GreetingIm
       <figure
         ref={frameRef}
         className={styles.frame}
+        data-safe-media=""
+        data-safe-fill=""
         data-position={position}
         data-state={state}
         data-landscape={isLandscape || undefined}

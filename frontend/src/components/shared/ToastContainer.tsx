@@ -80,8 +80,8 @@ function ToastItem({ toast, position }: { toast: Toast; position: ToastPosition 
         {ICON_MAP[toast.type]}
       </div>
       <div className={styles.body}>
-        {toast.title && <div className={styles.title}>{toast.title}</div>}
-        <div className={styles.message}>{toast.message}</div>
+        {toast.title && <div className={styles.title} data-safe-text="">{toast.title}</div>}
+        <div className={styles.message} data-safe-text="">{toast.message}</div>
         {toast.action && (
           <button type="button" className={styles.actionBtn} onClick={handleAction}>
             {toast.action.label}

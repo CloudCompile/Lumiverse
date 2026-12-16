@@ -402,7 +402,7 @@ export default function BubbleMessageDefault({
       onTouchEnd={canOpenContextMenu ? longPress.onTouchEnd : undefined}
     >
       {displayAvatarUrl && (
-        <div className={styles.avatarBg}>
+        <div className={styles.avatarBg} data-safe-media="" data-safe-fill="">
           <img className={styles.avatarBgImg} src={displayAvatarUrl} alt="" />
           <div className={styles.avatarBgScrim} />
         </div>
@@ -435,7 +435,7 @@ export default function BubbleMessageDefault({
                   src={displayAvatarUrl}
                   alt={displayName}
                   fallback={
-                    <div className={styles.avatarFallback}>
+                    <div className={styles.avatarFallback} data-safe-text="">
                       {displayName?.[0]?.toUpperCase() || '?'}
                     </div>
                   }
@@ -447,7 +447,7 @@ export default function BubbleMessageDefault({
               )}
             </div>
             <div className={styles.metaWrap}>
-              <span className={clsx(styles.name, isUser ? styles.nameUser : styles.nameChar)}>
+              <span className={clsx(styles.name, isUser ? styles.nameUser : styles.nameChar)} data-safe-text="">
                 {displayName}
               </span>
               <MetaPill

@@ -148,6 +148,8 @@ const LibraryCard = memo(function LibraryCard({
     <button
       type="button"
       className={selected ? styles.cardSelected : styles.card}
+      data-safe-media=""
+      data-safe-fill=""
       data-footer-mode={footerMode}
       data-name-background={showNameBackground}
       aria-label={`Preview ${character.name}`}

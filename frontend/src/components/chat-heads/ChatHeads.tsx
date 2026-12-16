@@ -492,11 +492,12 @@ function ChatHeadBubble({ head, size, index, isExiting }: { head: ChatHeadEntry;
           src={avatarUrl}
           alt={head.characterName}
           className={`${styles.avatar} ${isDimmed ? styles.avatarDimmed : ''}`}
+          data-safe-hide=""
           style={{ width: size, height: size }}
           draggable={false}
         />
       ) : (
-        <div className={`${styles.avatarFallback} ${isDimmed ? styles.avatarDimmed : ''}`} style={{ width: size, height: size, fontSize: size * 0.38 }}>
+        <div className={`${styles.avatarFallback} ${isDimmed ? styles.avatarDimmed : ''}`} data-safe-text="" style={{ width: size, height: size, fontSize: size * 0.38 }}>
           {head.characterName.charAt(0).toUpperCase()}
         </div>
       )}

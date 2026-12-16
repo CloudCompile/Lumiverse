@@ -278,7 +278,7 @@ function RecentChatAvatar({ item, variant, eager = false }: RecentChatAvatarProp
 
   if (isGroup) {
     return (
-      <div className={imageClassName} aria-hidden="true">
+      <div className={imageClassName} aria-hidden="true" data-safe-media="" data-safe-fill="">
         <div className={clsx(styles.groupMosaic, mosaicClass)}>
           {mosaicIds.map((id) => {
             const char = characters.find((c) => c.id === id)
@@ -291,7 +291,7 @@ function RecentChatAvatar({ item, variant, eager = false }: RecentChatAvatarProp
                   decoding={imageDecoding}
                   loading={imageLoading}
                   fallback={
-                    <div className={styles.mosaicFallback}>
+                    <div className={styles.mosaicFallback} data-safe-text="">
                       <Users size={variant === 'card' ? 16 : 14} strokeWidth={1.5} />
                     </div>
                   }
@@ -307,7 +307,7 @@ function RecentChatAvatar({ item, variant, eager = false }: RecentChatAvatarProp
 
   if (hasPerspectiveStack) {
     return (
-      <div className={clsx(imageClassName, styles.perspectiveStack)} aria-hidden="true">
+      <div className={clsx(imageClassName, styles.perspectiveStack)} aria-hidden="true" data-safe-media="" data-safe-fill="">
         {perspectiveLayers.map((layer, index) => (
           <CachedImage
             key={layer.id || layer.image_id}
@@ -329,14 +329,14 @@ function RecentChatAvatar({ item, variant, eager = false }: RecentChatAvatarProp
   }
 
   return (
-    <div className={imageClassName} aria-hidden="true">
+    <div className={imageClassName} aria-hidden="true" data-safe-media="" data-safe-fill="">
       <LazyImage
         src={avatarUrl}
         alt=""
         decoding={imageDecoding}
         loading={imageLoading}
         fallback={
-          <div className={fallbackClassName}>
+          <div className={fallbackClassName} data-safe-text="">
             {item.character_name?.[0]?.toUpperCase() || '?'}
           </div>
         }
@@ -780,7 +780,7 @@ const ChatListItem = memo(function ChatListItem({ item, animateEntry, eagerImage
           </div>
 
           <div className={styles.listBottomRow}>
-            <p className={styles.listSubtitle}>{subtitle}</p>
+            <p className={styles.listSubtitle} data-safe-text="">{subtitle}</p>
             <div className={styles.listMeta}>
               {item.multiplayer && (
                 <span className={styles.groupBadge} style={{ color: 'var(--lumiverse-accent, #6366f1)' }} title="Multiplayer">
@@ -2196,7 +2196,7 @@ function LandingPageNative() {
           </>}
         </div>
 
-        <main className={styles.main} ref={mainRef} data-component="LandingPageMain" data-spindle-mount="landing_main">
+        <main className={styles.main} ref={mainRef} data-component="LandingPageMain" data-spindle-mount="landing_main" data-safe-media="">
           <span data-spindle-mount="landing_hero" data-spindle-scope="landing:hero" style={{ display: 'contents' }} />
           <div id={landingPageTabPanelId('characters')} role={suiteLandingTabsReady ? 'tabpanel' : undefined}
             aria-labelledby={suiteLandingTabsReady ? landingPageTabId('characters') : undefined}

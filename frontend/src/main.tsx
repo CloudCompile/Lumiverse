@@ -28,12 +28,15 @@ import { installDisplayPerformanceTelemetry, markDisplayInteractive, markDisplay
 import { router } from './router'
 import { installAppNavigation } from './lib/app-navigation'
 import { installStreamDeckHandoffReceiver } from './lib/streamDeckHandoff'
+import { installSafeView } from './lib/safeView'
 import ErrorBoundary from './components/shared/ErrorBoundary'
 import './theme/variables.css'
 import './theme/reset.css'
 import './theme/global.css'
+import './theme/safe-view.css'
 import { isNativeCacheDocument, reportNativeCacheReady } from './lib/nativeCache'
 
+installSafeView()
 installDisplayPerformanceTelemetry('application')
 installAppNavigation(router.navigate)
 installWindowOpenGuard()

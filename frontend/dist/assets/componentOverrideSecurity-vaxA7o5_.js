@@ -1,0 +1,1 @@
+function e(e){let t=0,n=Object.fromEntries(Object.entries(e.components).map(([e,n])=>{let r=!!n.tsx.trim();return r&&n.enabled&&(t+=1),[e,{...n,enabled:!r&&n.enabled}]}));return{pack:{...e,components:n},disabledCount:t}}export{e as t};

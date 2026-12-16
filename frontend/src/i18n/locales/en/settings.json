@@ -133,6 +133,15 @@
     "saving": "Saving..."
   },
   "display": {
+    "safeView": {
+      "title": "Private View",
+      "label": "Hide content from onlookers",
+      "hint": "Fades messages, names, and previews into the page background and hides images and video. The composer and controls stay readable. Device-only; Ctrl+Shift+. toggles it, and ?safe=yes turns it on.",
+      "strength": {
+        "label": "Text visibility",
+        "hint": "How far the content text lifts off the page background. Lower reads as a blank page from across the room; higher is easier to read yourself."
+      }
+    },
     "zoom": {
       "title": "Zoom",
       "desktopPinchZoom": "Pinch to zoom on desktop"

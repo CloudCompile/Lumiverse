@@ -225,6 +225,7 @@ function PortraitPanelNative({ side = 'right', mobileDrawer = false, open = fals
             {displayedSrc ? (
               <img
                 ref={newImgRef}
+                data-safe-hide=""
                 src={displayedSrc}
                 alt={charName}
                 className={clsx(styles.avatarImg, imgLoading ? styles.avatarImgLoading : styles.avatarImgIn)}

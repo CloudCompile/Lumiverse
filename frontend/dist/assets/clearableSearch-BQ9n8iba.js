@@ -1,0 +1,1 @@
+function e(e,t,n){return e.key!==`Escape`||t.length===0?!1:(e.preventDefault(),e.stopPropagation(),n(),!0)}export{e as t};

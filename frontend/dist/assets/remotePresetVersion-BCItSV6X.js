@@ -1,0 +1,1 @@
+function e(e,t,n){let r=typeof t==`string`?t.trim():``;if(e!==`illarin`||typeof n!=`number`||!Number.isSafeInteger(n)||n<1)return r;let i=String(n);return r&&r.replace(/^v/i,``)!==i?`${i} (${r})`:i}export{e as t};

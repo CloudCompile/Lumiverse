@@ -32,6 +32,14 @@ import ChatImageSettings from '@/components/settings/ChatImageSettings'
 import DrawerWidthSettings from '@/components/settings/DrawerWidthSettings'
 import IOSDuoDisplaySettings from '@/components/settings/IOSDuoDisplaySettings'
 import { Toggle } from '@/components/shared/Toggle'
+import {
+  SAFE_VIEW_STRENGTH_MAX,
+  SAFE_VIEW_STRENGTH_MIN,
+  setSafeViewEnabled,
+  setSafeViewStrength,
+  useSafeView,
+  useSafeViewStrength,
+} from '@/lib/safeView'
 import { spinClass } from '@/components/shared/Spinner'
 import { ExpandableTextarea } from '@/components/shared/ExpandedTextEditor'
 import { useStore } from '@/store'
@@ -426,6 +434,8 @@ function DisplaySettings() {
   const showRecentConnections = useStore((s) => s.showRecentConnections !== false)
   const showRecentPersonas = useStore((s) => s.showRecentPersonas !== false)
   const desktopPinchZoomEnabled = useStore((s) => s.desktopPinchZoomEnabled)
+  const safeView = useSafeView()
+  const safeViewStrength = useSafeViewStrength()
   const modalWidthMode = useStore((s) => s.modalWidthMode)
   const modalMaxWidth = useStore((s) => s.modalMaxWidth)
   const longMessageCollapseEnabled = useStore((s) => s.longMessageCollapseEnabled)
@@ -455,6 +465,34 @@ function DisplaySettings() {
 
   return (
     <div className={styles.settingsSection}>
+      <h3 id={sectionAnchorId('display', 'safeView')} className={sectionTitleClass} style={{ marginTop: 16 }}>{t('display.safeView.title')}</h3>
+      <Toggle.Checkbox
+        checked={safeView}
+        onChange={setSafeViewEnabled}
+        label={t('display.safeView.label')}
+        hint={t('display.safeView.hint')}
+      />
+      <div className={styles.field}>
+        <label className={styles.fieldLabel} htmlFor="safe-view-strength">
+          {t('display.safeView.strength.label')}
+        </label>
+        <div className={styles.rangeRow}>
+          <input
+            id="safe-view-strength"
+            type="range"
+            className={styles.rangeSlider}
+            min={SAFE_VIEW_STRENGTH_MIN}
+            max={SAFE_VIEW_STRENGTH_MAX}
+            step={1}
+            value={safeViewStrength}
+            aria-label={t('display.safeView.strength.label')}
+            onChange={(event) => setSafeViewStrength(Number(event.currentTarget.value))}
+          />
+          <span className={styles.rangeValue}>{safeViewStrength}%</span>
+        </div>
+        <span className={styles.helperText}>{t('display.safeView.strength.hint')}</span>
+      </div>
+
       <LanguageSwitcher />
 
       {isDesktopViewportZoomAvailable() && (

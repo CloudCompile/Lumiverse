@@ -421,7 +421,7 @@ export default function MinimalMessageDefault({
               onToggle={onToggleSelect}
             />
           )}
-          <span className={clsx(styles.name, isUser ? styles.nameUser : styles.nameChar)}>
+          <span className={clsx(styles.name, isUser ? styles.nameUser : styles.nameChar)} data-safe-text="">
             {displayName}
           </span>
           <MetaPill

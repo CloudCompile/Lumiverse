@@ -88,6 +88,7 @@ export const SETTINGS_TABS: SettingsTabEntry[] = [
     tabIcon: PanelRight,
     keywords: ['display', 'layout', 'sidebar', 'drawer', 'width', 'panel', 'position', 'modal', 'chat heads', 'long messages', 'read more', 'pinch', 'zoom'],
     sections: [
+      { key: 'safeView', titleKey: 'display.safeView.title', titleFallback: 'Private View', keywords: ['safe', 'private', 'privacy', 'hide content', 'shoulder surfing', 'blur', 'onlookers'] },
       { key: 'zoom', titleKey: 'display.zoom.title', titleFallback: 'Zoom', keywords: ['pinch', 'zoom', 'desktop', 'trackpad'] },
       { key: 'longMessages', titleKey: 'display.longMessages.title', titleFallback: 'Long Messages', keywords: ['long messages', 'assistant messages', 'user messages', 'collapse', 'read more', 'show less', 'message height'] },
       { key: 'modalWidth', titleKey: 'display.modalWidth.title', titleFallback: 'Modal Width', keywords: ['modal width', 'width', 'max width', 'full', 'comfortable', 'compact', 'custom'] },

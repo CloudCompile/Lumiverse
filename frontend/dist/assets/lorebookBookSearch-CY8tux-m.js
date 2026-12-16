@@ -1,0 +1,1 @@
+function e(e){return e.trim().toLowerCase()}function t(e,t){return!t||e.name.toLowerCase().includes(t)?!0:(e.folder??``).toLowerCase().includes(t)}function n(n,r){let i=e(r);return i?n.filter(e=>t(e,i)):n}export{n as t};

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pick avatars</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0b0e; color: #e7e7ec;
+         font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; gap: 14px; align-items: center;
+           padding: 12px 18px; background: #10101580; backdrop-filter: blur(12px);
+           border-bottom: 1px solid #212129; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  .grow { flex: 1; }
+  .stat { color: #8f8f9d; font-variant-numeric: tabular-nums; }
+  button { font: inherit; padding: 7px 13px; border-radius: 8px; border: 1px solid #32323c;
+           background: #1a1a21; color: #e7e7ec; cursor: pointer; }
+  button.primary { background: #4f46e5; border-color: #4f46e5; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.ghost { background: transparent; }
+  main { display: grid; grid-template-columns: 280px 1fr; height: calc(100vh - 53px); }
+  #list { overflow-y: auto; border-right: 1px solid #1d1d24; padding: 8px; }
+  .item { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 9px;
+          cursor: pointer; color: #cfcfd8; }
+  .item:hover { background: #16161d; }
+  .item.active { background: #1f1f2a; color: #fff; }
+  .item .dot { width: 7px; height: 7px; border-radius: 50%; background: #3f3f4c; flex: none; }
+  .item.done .dot { background: #22c55e; }
+  .item .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .ct { color: #6f6f7d; font-size: 12px; }
+  #stage { overflow-y: auto; padding: 18px 22px; }
+  #stage h2 { margin: 0 0 2px; font-size: 20px; }
+  .sub { color: #8f8f9d; margin-bottom: 16px; }
+  .current { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; padding: 12px;
+             border: 1px solid #212129; border-radius: 12px; background: #101015; }
+  .current img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; background: #1b1b22; }
+  .current .missing { width: 96px; height: 96px; border-radius: 10px; background: #1b1b22;
+                      display: grid; place-items: center; color: #6f6f7d; font-size: 12px; text-align: center; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .shot { position: relative; border: 2px solid transparent; border-radius: 11px; overflow: hidden;
+          background: #14141a; cursor: pointer; aspect-ratio: 3 / 4; }
+  .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .shot.sel { border-color: #4f46e5; }
+  .shot.pending::after { content: "saving…"; position: absolute; inset: 0; display: grid; place-items: center;
+          background: #000000a8; font-size: 13px; }
+  .empty { color: #6f6f7d; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+           background: #1c1c24; border: 1px solid #34343f; padding: 9px 16px; border-radius: 10px;
+           opacity: 0; transition: opacity .18s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pick avatars</h1>
+  <span class="stat" id="stat">loading…</span>
+  <span class="grow"></span>
+  <label class="stat"><input type="checkbox" id="onlyMissing" checked> only missing avatars</label>
+  <button class="ghost" id="prev">←</button>
+  <button class="ghost" id="next">→</button>
+</header>
+<main>
+  <div id="list"></div>
+  <div id="stage"><p class="empty">Select a character.</p></div>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const PICKED_KEY = 'lumiverse.avatar-picks.v1';
+const picked = new Set(JSON.parse(localStorage.getItem(PICKED_KEY) || '[]'));
+
+let all = [];
+let visible = [];
+let index = 0;
+let current = null;
+
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function savePicked() {
+  localStorage.setItem(PICKED_KEY, JSON.stringify([...picked]));
+}
+
+function renderList() {
+  const list = $('list');
+  list.innerHTML = '';
+  visible.forEach((c, i) => {
+    const el = document.createElement('div');
+    el.className = 'item' + (i === index ? ' active' : '') + (picked.has(c.id) ? ' done' : '');
+    el.innerHTML = `<span class="dot"></span><span class="nm"></span><span class="ct"></span>`;
+    el.querySelector('.nm').textContent = c.name || '(unnamed)';
+    el.querySelector('.ct').textContent = c.images.length;
+    el.onclick = () => { index = i; render(); };
+    list.appendChild(el);
+  });
+  const done = all.filter((c) => picked.has(c.id)).length;
+  $('stat').textContent = `${done} picked · ${visible.length} shown · ${all.length} with galleries`;
+}
+
+function render() {
+  renderList();
+  const c = visible[index];
+  if (!c) {
+    $('stage').innerHTML = '<p class="empty">Nothing to show.</p>';
+    return;
+  }
+  current = c;
+  const avatarSrc = c.avatarImageId ? `/api/v1/images/${c.avatarImageId}?size=sm` : null;
+  $('stage').innerHTML = `
+    <h2></h2>
+    <div class="sub"></div>
+    <div class="current">
+      ${avatarSrc ? `<img src="${avatarSrc}" alt="">` : `<div class="missing">no avatar<br>image on disk</div>`}
+      <div>
+        <div style="margin-bottom:6px">Current avatar</div>
+        <div class="stat" id="curState"></div>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>`;
+  $('stage').querySelector('h2').textContent = c.name || '(unnamed)';
+  $('stage').querySelector('.sub').textContent =
+    `${c.images.length} gallery image${c.images.length === 1 ? '' : 's'} · click one to set it as the avatar`;
+  $('curState').textContent = picked.has(c.id) ? 'avatar set from this page' : (c.avatarMissing ? 'missing (file not on disk)' : 'present');
+
+  const grid = $('grid');
+  for (const img of c.images) {
+    const el = document.createElement('div');
+    el.className = 'shot';
+    el.dataset.id = img.id;
+    el.innerHTML = `<img loading="lazy" src="/api/v1/images/${img.id}?size=sm" alt="">`;
+    el.title = `${img.w}×${img.h}${img.caption ? ' · ' + img.caption : ''}`;
+    el.onclick = () => choose(c, img, el);
+    grid.appendChild(el);
+  }
+}
+
+async function choose(character, image, el) {
+  el.classList.add('pending');
+  try {
+    const res = await fetch(`/api/v1/images/${image.id}`);
+    if (!res.ok) throw new Error('could not load image');
+    const blob = await res.blob();
+    const ext = (blob.type.split('/')[1] || 'webp').replace('jpeg', 'jpg');
+    const form = new FormData();
+    form.append('avatar', new File([blob], `avatar.${ext}`, { type: blob.type || 'image/webp' }));
+    const up = await fetch(`/api/v1/characters/${character.id}/avatar`, { method: 'POST', body: form });
+    if (!up.ok) throw new Error(`server said ${up.status}`);
+    picked.add(character.id);
+    savePicked();
+    character.avatarImageId = image.id;
+    character.avatarMissing = false;
+    toast(`avatar set for ${character.name}`);
+    setTimeout(() => advance(), 350);
+  } catch (err) {
+    toast('failed: ' + (err && err.message ? err.message : err));
+  } finally {
+    el.classList.remove('pending');
+    render();
+  }
+}
+
+function advance() {
+  const nextIndex = visible.findIndex((c, i) => i > index && !picked.has(c.id));
+  index = nextIndex >= 0 ? nextIndex : Math.min(index + 1, visible.length - 1);
+  render();
+}
+
+function applyFilter() {
+  const onlyMissing = $('onlyMissing').checked;
+  visible = onlyMissing ? all.filter((c) => !picked.has(c.id)) : all.slice();
+  index = Math.min(index, Math.max(visible.length - 1, 0));
+  render();
+}
+
+$('prev').onclick = () => { index = Math.max(index - 1, 0); render(); };
+$('next').onclick = () => { index = Math.min(index + 1, visible.length - 1); render(); };
+$('onlyMissing').onchange = applyFilter;
+
+(async () => {
+  const rows = await (await fetch('avatar-picker.json', { cache: 'no-store' })).json();
+  all = rows;
+  applyFilter();
+})();
+</script>
+</body>
+</html>

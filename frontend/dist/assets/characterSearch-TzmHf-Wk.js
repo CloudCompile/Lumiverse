@@ -1,0 +1,1 @@
+function e(e){return e.trim().split(/\s+/).filter(Boolean).every(e=>Array.from(e).length>=3)}export{e as t};

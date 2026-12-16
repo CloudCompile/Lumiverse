@@ -114,6 +114,7 @@ export default function WallpaperLayer({ wallpaper, settings, hidden = false, fi
         ref={activeVideoRef}
         key={wallpaper.image_id}
         className={videoClassName}
+        data-safe-hide=""
         src={rawVideoUrl ?? undefined}
         crossOrigin="use-credentials"
         autoPlay
@@ -139,6 +140,7 @@ export default function WallpaperLayer({ wallpaper, settings, hidden = false, fi
   return (
     <div
         className={className}
+        data-safe-hide=""
       style={{
         backgroundImage: `url("${imageUrl}")`,
         opacity,

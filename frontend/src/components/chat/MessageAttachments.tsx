@@ -163,6 +163,7 @@ export default function MessageAttachments({ attachments, isUser, chatId, messag
     <>
       <div
         className={clsx(styles.attachments, isUser && styles.attachmentsUser, customPresentation && styles.customPresentation, customSize && styles.customSize)}
+        data-safe-media=""
         style={customPresentation ? chatImagePresentationStyle(size, alignment) : undefined}
       >
         {visualMedia.map((att) => {

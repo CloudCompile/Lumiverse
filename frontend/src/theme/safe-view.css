@@ -1,0 +1,60 @@
+/**
+ * Safe view.
+ *
+ * Content text is painted in a colour barely separable from the page
+ * background, so the screen reads as an empty document from a distance.
+ * Media inside marked regions is hidden outright, because a tint cannot make
+ * an explicit image safe. Controls, the composer, and settings are left
+ * untouched: the person using the app still has to navigate it.
+ *
+ * Attributes:
+ *   data-safe-text  – a content region whose text should fade into the page.
+ *   data-safe-media – a content region whose images/video must not be shown.
+ *   data-safe-fill  – give the region the page background so a hidden medium
+ *                     leaves a calm blank block instead of a hole.
+ */
+
+html[data-safe-view] {
+  --safe-view-text-strength: 12%;
+}
+
+html[data-safe-view] [data-safe-text],
+html[data-safe-view] [data-safe-text] * {
+  color: color-mix(in srgb, var(--lumiverse-bg), var(--lumiverse-text) var(--safe-view-text-strength)) !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+  text-decoration-color: transparent !important;
+  caret-color: transparent !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+html[data-safe-view] [data-safe-text]::selection,
+html[data-safe-view] [data-safe-text] *::selection {
+  background: transparent;
+  color: inherit;
+}
+
+html[data-safe-view] [data-safe-text] img,
+html[data-safe-view] [data-safe-text] video,
+html[data-safe-view] [data-safe-text] canvas,
+html[data-safe-view] [data-safe-text] iframe,
+html[data-safe-view] [data-safe-media] img,
+html[data-safe-view] [data-safe-media] video,
+html[data-safe-view] [data-safe-media] canvas,
+html[data-safe-view] [data-safe-media] iframe {
+  visibility: hidden !important;
+}
+
+html[data-safe-view] [data-safe-hide] {
+  visibility: hidden !important;
+}
+
+html[data-safe-view] [data-safe-media],
+html[data-safe-view] [data-safe-media] * {
+  background-image: none !important;
+}
+
+html[data-safe-view] [data-safe-fill] {
+  background-color: var(--lumiverse-bg) !important;
+}

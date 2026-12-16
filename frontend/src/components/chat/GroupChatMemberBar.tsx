@@ -274,9 +274,10 @@ function MemberButton({ id, characters, isActive, isMuted, isStreaming, hasVoice
           alt={char?.name}
           className={styles.avatar}
           loading="lazy"
+          data-safe-hide=""
         />
       ) : (
-        <span className={styles.avatarFallback}>
+        <span className={styles.avatarFallback} data-safe-text="">
           {char?.name?.[0]?.toUpperCase() || '?'}
         </span>
       )}
