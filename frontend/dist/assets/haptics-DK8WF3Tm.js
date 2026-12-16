@@ -1,1 +1,0 @@
-import{Ma as e,ja as t}from"./store-CwKsWFRu.js";function n(n,r=12){if(t())e(`haptics.play`,{feedback:n}).catch(()=>{});else try{typeof navigator<`u`&&navigator.vibrate?.(r)}catch{}}export{n as t};

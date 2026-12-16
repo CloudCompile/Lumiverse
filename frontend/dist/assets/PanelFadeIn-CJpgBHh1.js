@@ -1,1 +1,0 @@
-import{$r as e}from"./global-Cs_teJJq.js";var t=e();function n({children:e,className:n}){return(0,t.jsx)(`div`,{className:`lumiverse-panel-enter${n?` ${n}`:``}`,children:e})}export{n as t};

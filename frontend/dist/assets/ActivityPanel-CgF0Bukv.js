@@ -1,1 +1,0 @@
-import{$r as e,Ji as t,ra as n}from"./global-Cs_teJJq.js";var r=n(t(),1),i=e();function a({active:e,children:t}){let[n,a]=(0,r.useState)(e);return e&&!n&&a(!0),!e&&!n?null:(0,i.jsx)(r.Activity,{mode:e?`visible`:`hidden`,children:t})}export{a as t};
