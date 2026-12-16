@@ -21,6 +21,7 @@ import {
   type EncryptedSecretEntry,
 } from "./secret-ticket.service";
 import { putSecret } from "../secrets.service";
+import { decodeArchiveValue } from "./archive-values";
 import {
   closeSync,
   copyFileSync,
@@ -2259,7 +2260,7 @@ async function applyTable(
     // the current schema (or vice-versa).
     const filtered: Record<string, any> = {};
     for (const k of Object.keys(raw)) {
-      if (columnSet.has(k)) filtered[k] = raw[k];
+      if (columnSet.has(k)) filtered[k] = decodeArchiveValue(raw[k]);
     }
     if (hasUserId) filtered.user_id = ctx.userId;
     if (hasInstalledByUser) filtered.installed_by_user_id = ctx.userId;

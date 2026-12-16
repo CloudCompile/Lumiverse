@@ -25,6 +25,7 @@ import { existsSync } from "fs";
 import { eventBus } from "../../ws/bus";
 import { EventType } from "../../ws/events";
 import { getDb } from "../../db/connection";
+import { encodeArchiveRow } from "./archive-values";
 import { env } from "../../env";
 import { getEmbeddingConfig } from "../embeddings.service";
 import { getResolvedVectorStoreConfig } from "../vector-store-config.service";
@@ -384,7 +385,7 @@ function openNdjsonEntry(archive: ZipArchive, archivePath: string) {
 
   return {
     write(row: Record<string, any>): void {
-      const json = JSON.stringify(row);
+      const json = JSON.stringify(encodeArchiveRow(row));
       const recordBytes = Buffer.byteLength(json, "utf8");
       if (recordBytes > NDJSON_MAX_RECORD_BYTES) {
         throw new Error(

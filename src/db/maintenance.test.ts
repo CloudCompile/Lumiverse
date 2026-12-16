@@ -1,11 +1,15 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  archiveCorruptDatabase,
+  checkDatabaseIntegrity,
   deleteStaleMessageBreakdowns,
+  healCorruptDatabase,
   runDatabaseMaintenance,
+  runStartupDatabaseMaintenance,
 } from "./maintenance";
 
 const temporaryDirectories: string[] = [];
@@ -149,5 +153,107 @@ describe("stale message-breakdown cleanup", () => {
     expect(result.vacuumed).toBe(true);
     expect(result.staleBreakdownsDeleted).toBe(0);
     expect(readFileSync(path).includes(Buffer.from(marker))).toBe(false);
+  });
+});
+
+describe("damaged database recovery", () => {
+  function seedFileDatabase(path: string): void {
+    const db = createBreakdownDatabase(path);
+    db.run("PRAGMA journal_mode = WAL");
+    db.run("PRAGMA synchronous = OFF");
+    const seed = db.transaction(() => {
+      for (let index = 0; index < 200; index++) {
+        insertChat(db, `chat-${index}`);
+        insertMessage(db, `message-${index}`, `chat-${index}`, 0);
+        insertBreakdown(db, `message-${index}`, `chat-${index}`, `payload-${index}-`.repeat(200));
+      }
+    });
+    seed();
+    db.run("PRAGMA wal_checkpoint(TRUNCATE)");
+    db.close();
+  }
+
+  /** Zero every page after the header so structural checks must fail. */
+  function shredPages(path: string): void {
+    const bytes = readFileSync(path);
+    bytes.fill(0x5a, 4096);
+    writeFileSync(path, bytes);
+  }
+
+  test("detects a shredded image and preserves a copy before repair", () => {
+    const directory = mkdtempSync(join(tmpdir(), "lumiverse-recovery-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "damaged.db");
+    seedFileDatabase(path);
+    shredPages(path);
+
+    const db = new Database(path);
+    const report = checkDatabaseIntegrity(db, "quick");
+    expect(report.ok).toBe(false);
+
+    healCorruptDatabase(db, path);
+    db.close();
+
+    const archives = readdirSync(directory)
+      .filter((name) => name.startsWith("damaged.db.corrupt-") && !/-(wal|shm)$/.test(name));
+    expect(archives.length).toBe(1);
+    expect(readFileSync(join(directory, archives[0])).length).toBe(readFileSync(path).length);
+  });
+
+  test("archives once per incident, and again for damage found later", () => {
+    const directory = mkdtempSync(join(tmpdir(), "lumiverse-rearchive-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "repeat.db");
+    seedFileDatabase(path);
+
+    const realNow = Date.now;
+    let clock = realNow();
+    const nowSpy = spyOn(Date, "now").mockImplementation(() => clock);
+    try {
+      expect(archiveCorruptDatabase(path)).not.toBeNull();
+      expect(archiveCorruptDatabase(path)).toBeNull();
+      // A separate incident, minutes later, deserves its own copy.
+      clock += 5 * 60 * 1000;
+      expect(archiveCorruptDatabase(path)).not.toBeNull();
+    } finally {
+      nowSpy.mockRestore();
+    }
+
+    const archives = readdirSync(directory)
+      .filter((name) => name.startsWith("repeat.db.corrupt-") && !/-(wal|shm)$/.test(name));
+    expect(archives.length).toBe(2);
+  });
+
+  test("reports a healthy database as intact", () => {
+    const directory = mkdtempSync(join(tmpdir(), "lumiverse-recovery-ok-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "healthy.db");
+    seedFileDatabase(path);
+
+    const db = new Database(path);
+    expect(checkDatabaseIntegrity(db, "quick")).toEqual({ check: "quick", ok: true, messages: ["ok"] });
+    db.close();
+  });
+
+  test("startup maintenance records an integrity failure instead of silently continuing", () => {
+    const directory = mkdtempSync(join(tmpdir(), "lumiverse-startup-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "damaged.db");
+    seedFileDatabase(path);
+    shredPages(path);
+
+    const db = new Database(path);
+    const original = process.env.LUMIVERSE_DB_STARTUP_INTEGRITY_CHECK;
+    try {
+      process.env.LUMIVERSE_DB_STARTUP_INTEGRITY_CHECK = "quick";
+      // An image shredded past repair must fail loudly, after the damaged file
+      // has been copied aside so it can still be salvaged or restored.
+      expect(() => runStartupDatabaseMaintenance(db, path, null)).toThrow();
+    } finally {
+      if (original === undefined) delete process.env.LUMIVERSE_DB_STARTUP_INTEGRITY_CHECK;
+      else process.env.LUMIVERSE_DB_STARTUP_INTEGRITY_CHECK = original;
+      db.close();
+    }
+    expect(readdirSync(directory).some((name) => name.startsWith("damaged.db.corrupt-"))).toBe(true);
   });
 });

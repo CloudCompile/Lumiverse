@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { existsSync, statSync, statfsSync } from "node:fs";
+import { copyFileSync, existsSync, statSync, statfsSync } from "node:fs";
 import { totalmem } from "node:os";
 import { dirname } from "node:path";
 import { isMainThread } from "node:worker_threads";
@@ -77,6 +77,8 @@ export interface DatabaseMaintenanceResult {
   analyzed: boolean;
   vacuumed: boolean;
   staleBreakdownsDeleted: number;
+  /** Present only when the startup integrity probe found problems. */
+  integrity: Pick<IntegrityReport, "ok" | "check"> | null;
   state: DatabaseMaintenanceState | null;
 }
 
@@ -552,7 +554,24 @@ export function runStartupDatabaseMaintenance(
 ): DatabaseMaintenanceResult {
   const statsBefore = collectDatabaseStats(db, dbPath);
   const tuning = applyAdaptiveDatabasePragmas(db, dbPath, userId);
-  
+
+  // A corrupt image detected now is repaired against a small amount of newly
+  // written data; detected a week later it may already have been copied into a
+  // backup and written over. Set LUMIVERSE_DB_STARTUP_INTEGRITY_CHECK=off to
+  // skip, or =full for the deep (slower) integrity_check.
+  const startupCheck = (process.env.LUMIVERSE_DB_STARTUP_INTEGRITY_CHECK ?? "quick").toLowerCase();
+  const integrityCheck: IntegrityReport["check"] = startupCheck === "full" ? "full" : "quick";
+  let integrity: Pick<IntegrityReport, "ok" | "check"> | null = null;
+  if (startupCheck !== "off") {
+    const report = checkDatabaseIntegrity(db, integrityCheck);
+    if (!report.ok) {
+      console.warn(`[db] Startup ${report.check} found ${report.messages.length} problem(s):\n  - ${report.messages.join("\n  - ")}`);
+      healCorruptDatabase(db, dbPath);
+      // Report only a failure that survived repair; a healed database is fine.
+      if (!checkDatabaseIntegrity(db, integrityCheck).ok) integrity = { ok: false, check: integrityCheck };
+    }
+  }
+
   try {
     db.run("PRAGMA optimize");
   } catch (err: any) {
@@ -566,6 +585,11 @@ export function runStartupDatabaseMaintenance(
       } catch (retryErr) {
         console.error(`[db] PRAGMA optimize still failing after recovery attempt:`, retryErr);
         throw retryErr;
+      }
+      // Corruption found here missed the startup probe above; report it unless
+      // the repair actually restored the image.
+      if (!integrity && !checkDatabaseIntegrity(db, integrityCheck).ok) {
+        integrity = { ok: false, check: integrityCheck };
       }
     } else {
       throw err;
@@ -584,21 +608,72 @@ export function runStartupDatabaseMaintenance(
     analyzed: false,
     vacuumed: false,
     staleBreakdownsDeleted: 0,
+    integrity,
     state,
   };
 }
 
+export interface IntegrityReport {
+  check: "quick" | "full";
+  ok: boolean;
+  messages: string[];
+}
+
+/** Bounded integrity probe: `quick` scans structure, `full` scans every page. */
+export function checkDatabaseIntegrity(db: Database, check: "quick" | "full" = "quick"): IntegrityReport {
+  try {
+    const rows = db.query(`PRAGMA ${check === "full" ? "integrity_check" : "quick_check"}`).all() as Record<string, unknown>[];
+    const messages = rows.map((row) => String(Object.values(row)[0]));
+    return { check, ok: messages.length === 1 && messages[0] === "ok", messages };
+  } catch (err) {
+    return { check, ok: false, messages: [String((err as Error)?.message ?? err)] };
+  }
+}
+
+const archivedCorruptPaths = new Map<string, number>();
+/** Repeated heal attempts in one incident share a single archive. */
+const ARCHIVE_REPEAT_WINDOW_MS = 60 * 1000;
+
+/**
+ * Copies the database aside before recovery touches it. Recovery mutates the
+ * live file (REINDEX, FTS rebuild, VACUUM); without a copy, a crash mid-repair
+ * destroys the only evidence of what was recoverable.
+ */
+export function archiveCorruptDatabase(dbPath?: string): string | null {
+  const path = getDatabasePathFallback(dbPath);
+  if (path === ":memory:") return null;
+  // One archive per incident: a retry loop must not fill the disk with copies,
+  // but damage discovered after that window is a new incident worth keeping.
+  const archivedAt = archivedCorruptPaths.get(path);
+  if (archivedAt != null && Date.now() - archivedAt < ARCHIVE_REPEAT_WINDOW_MS) return null;
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const target = `${path}.corrupt-${stamp}`;
+  try {
+    if (!existsSync(path)) return null;
+    copyFileSync(path, target);
+    for (const suffix of ["-wal", "-shm"]) {
+      if (existsSync(`${path}${suffix}`)) copyFileSync(`${path}${suffix}`, `${target}${suffix}`);
+    }
+    archivedCorruptPaths.set(path, Date.now());
+    console.warn(`[db] Preserved the damaged database at ${target} (restore with: cp '${target}' '${path}' after stopping the service).`);
+    return target;
+  } catch (err) {
+    console.error("[db] Failed to preserve a copy of the damaged database:", err);
+    return null;
+  }
+}
+
 export function healCorruptDatabase(db: Database, dbPath?: string): void {
   console.warn(`[db] WARNING: SQLite database is corrupted! Attempting automatic recovery...`);
-  
-  try {
-    const checksBefore = db.query("PRAGMA integrity_check").all() as Record<string, unknown>[];
-    const msgs = checksBefore.map(r => String(Object.values(r)[0]));
-    console.warn("[db] Integrity check before recovery:\n  - " + msgs.join("\n  - "));
-  } catch (err) {
-    console.warn("[db] PRAGMA integrity_check threw:", err);
+  const archive = archiveCorruptDatabase(dbPath);
+
+  const before = checkDatabaseIntegrity(db, "quick");
+  if (before.ok) {
+    console.warn("[db] Integrity check passed on re-read; nothing to repair.");
+    return;
   }
-  
+  console.warn("[db] Integrity check before recovery:\n  - " + before.messages.join("\n  - "));
+
   try {
     console.warn("[db] Dropping SQLite statistics tables...");
     db.run("DROP TABLE IF EXISTS sqlite_stat1;");
@@ -628,28 +703,34 @@ export function healCorruptDatabase(db: Database, dbPath?: string): void {
     console.warn("[db] FTS5 rebuild failed:", err);
   }
 
-  try {
-    console.warn("[db] Running VACUUM to defragment and rebuild database file...");
-    const stats = collectDatabaseStats(db, dbPath);
-    ensureVacuumDiskHeadroom(stats);
-    db.run("VACUUM");
-    console.warn("[db] VACUUM completed successfully.");
-  } catch (err) {
-    console.warn("[db] VACUUM failed:", err);
+  // VACUUM rewrites every page and fails (or copies the damage forward) on an
+  // image that is still inconsistent, so it only runs once structure is sound.
+  const afterRepairs = checkDatabaseIntegrity(db, "quick");
+  if (afterRepairs.ok) {
+    try {
+      console.warn("[db] Integrity restored; rewriting the database with VACUUM to drop damaged pages...");
+      ensureVacuumDiskHeadroom(collectDatabaseStats(db, dbPath));
+      db.run("VACUUM");
+      console.warn("[db] VACUUM completed successfully.");
+    } catch (err) {
+      console.warn("[db] VACUUM failed:", err);
+    }
+  } else {
+    console.warn("[db] Skipping VACUUM: the image is still inconsistent after index repair.");
   }
 
-  try {
-    const checksAfter = db.query("PRAGMA integrity_check").all() as Record<string, unknown>[];
-    const msgs = checksAfter.map(r => String(Object.values(r)[0]));
-    const isOk = msgs.length === 1 && msgs[0] === "ok";
-    if (isOk) {
-      console.warn("[db] SUCCESS: Integrity check passed! The database was successfully healed.");
-    } else {
-      console.error("[db] FAILURE: Integrity check failed after recovery attempts. The database is still corrupted.");
-      console.error("[db] Remaining errors:\n  - " + msgs.join("\n  - "));
-    }
-  } catch (err) {
-    console.error("[db] Final integrity check threw:", err);
+  const after = checkDatabaseIntegrity(db, "quick");
+  if (after.ok) {
+    console.warn("[db] SUCCESS: Integrity check passed. The database was repaired in place.");
+  } else {
+    console.error("[db] FAILURE: the database is still damaged after in-place repair.");
+    console.error("[db] Remaining problems:\n  - " + after.messages.join("\n  - "));
+    console.error(
+      archive
+        ? `[db] A copy of the damaged file is at ${archive}. Restore the newest verified backup, or salvage ` +
+          `readable rows with 'sqlite3 "${archive}" ".recover" | sqlite3 lumiverse.db' before restarting.`
+        : "[db] Restore the newest verified backup, or salvage readable rows with sqlite3 .recover before restarting.",
+    );
   }
 }
 
@@ -728,6 +809,7 @@ export function runDatabaseMaintenance(
     analyzed,
     vacuumed,
     staleBreakdownsDeleted,
+    integrity: null,
     state,
   };
 }

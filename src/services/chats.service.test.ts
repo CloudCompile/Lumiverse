@@ -43,6 +43,7 @@ import {
   updateMessage,
 } from "./chats.service";
 import { makePromptActivationSource, promptActivationSource } from "./prompt-activation.service";
+import { decodeBreakdownPayload } from "./breakdown.service";
 
 function initChatsTestDb(path = ":memory:"): void {
   closeDatabase();
@@ -1204,6 +1205,8 @@ describe("message breakdown deletion", () => {
         { role: "user", content: deletedContentMarker },
         { role: "assistant", content: "Later" },
       ],
+      // Pad past the compression threshold so the row is stored deflated.
+      entries: [{ content: "x".repeat(8 * 1024) }],
     });
 
     expect(deleteMessage("u1", "delete-message")).toBe(true);
@@ -1212,10 +1215,15 @@ describe("message breakdown deletion", () => {
     expect(getDb().query("SELECT message_id FROM message_breakdowns WHERE message_id = ?").get("keep-later")).toBeNull();
     expect(getDb().query("SELECT message_id FROM message_breakdowns WHERE message_id = ?").get("keep-earlier")).not.toBeNull();
     expect(getMessage("u1", "keep-later")).not.toBeNull();
-    const retainedMarkerCount = getDb()
-      .query("SELECT COUNT(*) AS count FROM message_breakdowns WHERE instr(data, ?) > 0")
-      .get(deletedContentMarker) as { count: number };
-    expect(retainedMarkerCount.count).toBe(0);
+    // Breakdown payloads are stored compressed once they are large enough, so
+    // the privacy check has to look at the decoded payload rather than raw SQL.
+    const retained = getDb()
+      .query("SELECT data FROM message_breakdowns")
+      .all() as Array<{ data: unknown }>;
+    const retainedMarkerCount = retained
+      .filter((row) => (decodeBreakdownPayload(row.data) ?? "").includes(deletedContentMarker))
+      .length;
+    expect(retainedMarkerCount).toBe(0);
   });
 
   test("deletes breakdowns for bulk-deleted messages and preserves unselected messages", () => {
