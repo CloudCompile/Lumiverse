@@ -1,30 +1,8 @@
 import assert from 'node:assert/strict'
-import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
-import react from '@vitejs/plugin-react'
 import { launchTestBrowser } from '../../scripts/e2e-diagnostics/browser-runtime.mjs'
+import { startMessageListServer } from './message-list-server.mjs'
 
-const frontend = fileURLToPath(new URL('../', import.meta.url))
-const server = await createServer({
-  configFile: false, root: frontend, appType: 'custom', logLevel: 'warn', plugins: [react()],
-  optimizeDeps: { entries: ['tests/message-list-scroll.fixture.tsx'] },
-  resolve: { alias: { '@': `${frontend}/src` } },
-  define: { __APP_VERSION__: JSON.stringify('test') },
-  server: { host: '127.0.0.1', port: 0, hmr: false },
-})
-server.middlewares.use(async (req, res, next) => {
-  if (req.url.startsWith('/api/')) {
-    res.setHeader('Content-Type', 'application/json')
-    res.end(JSON.stringify({ data: [] }))
-    return
-  }
-  if (req.url.split('?')[0] !== '/') return next()
-  res.setHeader('Content-Type', 'text/html')
-  res.end(await server.transformIndexHtml(req.url, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-    <link rel="icon" href="data:,"><style>html,body,#root{margin:0;height:100%;overflow:hidden}#root{display:flex;flex-direction:column}</style>
-    <div id="root"></div><script type="module" src="/tests/message-list-scroll.fixture.tsx"></script>`))
-})
-await server.listen()
+const server = await startMessageListServer()
 try {
   for (const name of (process.env.RESIZE_BROWSERS || 'chromium,firefox,webkit').split(',')) {
     const runtime = await launchTestBrowser(name)
@@ -108,9 +86,29 @@ try {
               return body && body.style.minHeight === '' && row.textContent.includes('Edited source') && !row.querySelector('[data-display-pending]')
             })
             await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+            // The panel initially stacks its cells as provisional markup.
+            // Closing its outer tag enables the grid inside the HTML island.
+            const openWidget = '<section class="diegetic-widget"><style>.diegetic-widget{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.diegetic-widget p{margin:0}</style>'
+              + Array.from({ length: 64 }, (_, index) => `<p>Cell ${index}</p>`).join('')
+            await page.evaluate(streamingContent => window.scrollFixtureStore.setState({
+              isStreaming: true, streamingRenderMode: null, streamingGenerationType: 'regenerate',
+              regeneratingMessageId: 'message-119', streamingContent,
+            }), openWidget)
+            await page.waitForFunction(() => {
+              const body = document.querySelector('[data-message-id="message-119"] [data-message-streaming] > div > div')
+              return body && parseFloat(body.style.minHeight) >= 900
+            })
+            const provisionalHeight = await page.locator('[data-virtual-index][data-message-id="message-119"]').evaluate(row => row.offsetHeight)
+            await page.evaluate(streamingContent => window.scrollFixtureStore.setState({ streamingContent }), `${openWidget}</section>\n\nThe scene continues.`)
+            await page.waitForFunction(provisionalHeight => {
+              const row = document.querySelector('[data-virtual-index][data-message-id="message-119"]')
+              const island = row?.querySelector('[data-lumiverse-html-island]')
+              return island?.shadowRoot?.querySelector('.diegetic-widget') && row.textContent.includes('The scene continues.')
+                && row.querySelector('[data-message-streaming]') && row.offsetHeight < provisionalHeight - 450
+            }, provisionalHeight)
             assert.deepEqual(await page.evaluate(() => window.streamingResizeErrors), [])
             assert.deepEqual(pageErrors, [])
-            console.log(`${name} ${width}px ${cards}: regeneration, growth, shrink protection and stream completion passed without browser errors`)
+            console.log(`${name} ${width}px ${cards}: regeneration, growth, shrink protection, island compaction and stream completion passed without browser errors`)
           } finally { await page.close() }
         }
       }
