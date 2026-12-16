@@ -586,6 +586,11 @@ export function runStartupDatabaseMaintenance(
         console.error(`[db] PRAGMA optimize still failing after recovery attempt:`, retryErr);
         throw retryErr;
       }
+      // Corruption found here missed the startup probe above; report it unless
+      // the repair actually restored the image.
+      if (!integrity && !checkDatabaseIntegrity(db, integrityCheck).ok) {
+        integrity = { ok: false, check: integrityCheck };
+      }
     } else {
       throw err;
     }
@@ -625,7 +630,9 @@ export function checkDatabaseIntegrity(db: Database, check: "quick" | "full" = "
   }
 }
 
-const archivedCorruptPaths = new Set<string>();
+const archivedCorruptPaths = new Map<string, number>();
+/** Repeated heal attempts in one incident share a single archive. */
+const ARCHIVE_REPEAT_WINDOW_MS = 60 * 1000;
 
 /**
  * Copies the database aside before recovery touches it. Recovery mutates the
@@ -634,7 +641,11 @@ const archivedCorruptPaths = new Set<string>();
  */
 export function archiveCorruptDatabase(dbPath?: string): string | null {
   const path = getDatabasePathFallback(dbPath);
-  if (archivedCorruptPaths.has(path) || path === ":memory:") return null;
+  if (path === ":memory:") return null;
+  // One archive per incident: a retry loop must not fill the disk with copies,
+  // but damage discovered after that window is a new incident worth keeping.
+  const archivedAt = archivedCorruptPaths.get(path);
+  if (archivedAt != null && Date.now() - archivedAt < ARCHIVE_REPEAT_WINDOW_MS) return null;
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const target = `${path}.corrupt-${stamp}`;
   try {
@@ -643,7 +654,7 @@ export function archiveCorruptDatabase(dbPath?: string): string | null {
     for (const suffix of ["-wal", "-shm"]) {
       if (existsSync(`${path}${suffix}`)) copyFileSync(`${path}${suffix}`, `${target}${suffix}`);
     }
-    archivedCorruptPaths.add(path);
+    archivedCorruptPaths.set(path, Date.now());
     console.warn(`[db] Preserved the damaged database at ${target} (restore with: cp '${target}' '${path}' after stopping the service).`);
     return target;
   } catch (err) {

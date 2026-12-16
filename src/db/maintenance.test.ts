@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  archiveCorruptDatabase,
   checkDatabaseIntegrity,
   deleteStaleMessageBreakdowns,
   healCorruptDatabase,
@@ -197,6 +198,30 @@ describe("damaged database recovery", () => {
       .filter((name) => name.startsWith("damaged.db.corrupt-") && !/-(wal|shm)$/.test(name));
     expect(archives.length).toBe(1);
     expect(readFileSync(join(directory, archives[0])).length).toBe(readFileSync(path).length);
+  });
+
+  test("archives once per incident, and again for damage found later", () => {
+    const directory = mkdtempSync(join(tmpdir(), "lumiverse-rearchive-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "repeat.db");
+    seedFileDatabase(path);
+
+    const realNow = Date.now;
+    let clock = realNow();
+    const nowSpy = spyOn(Date, "now").mockImplementation(() => clock);
+    try {
+      expect(archiveCorruptDatabase(path)).not.toBeNull();
+      expect(archiveCorruptDatabase(path)).toBeNull();
+      // A separate incident, minutes later, deserves its own copy.
+      clock += 5 * 60 * 1000;
+      expect(archiveCorruptDatabase(path)).not.toBeNull();
+    } finally {
+      nowSpy.mockRestore();
+    }
+
+    const archives = readdirSync(directory)
+      .filter((name) => name.startsWith("repeat.db.corrupt-") && !/-(wal|shm)$/.test(name));
+    expect(archives.length).toBe(2);
   });
 
   test("reports a healthy database as intact", () => {
